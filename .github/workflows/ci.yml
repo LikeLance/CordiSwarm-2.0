@@ -1,0 +1,199 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+  schedule:
+    # 重型矩阵每日 UTC 18:00（北京时间次日 02:00）自动跑一轮
+    - cron: "0 18 * * *"
+
+# 同一分支的新推送取消仍在排队的旧运行，避免重复占用执行器
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  runtime:
+    name: Runtime (build + tests + closed-loop e2e)
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    defaults:
+      run:
+        working-directory: runtime
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: runtime/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: TypeScript build
+        run: npm run build
+
+      - name: Unit & integration tests
+        run: npm test
+
+      - name: Closed-loop e2e (independent store)
+        env:
+          SWARM_STORE_DIR: ${{ runner.temp }}/cordiswarm-store-e2e
+        run: npm run e2e
+
+  web:
+    name: Web (build + component tests)
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: TypeScript and production build
+        run: npm run build
+
+      - name: Production data-source guard
+        run: |
+          if grep -rnE "lib/mock|mock.*降级|离线.*mock|演示数据" \
+            src/components src/stores src/lib/cluster-types.ts src/lib/labels.ts \
+            --exclude-dir=__tests__; then
+            echo "生产数据源守卫命中禁词"
+            exit 1
+          fi
+
+      - name: Component and data-source tests
+        run: npm test
+
+  matrices:
+    name: Matrices (chaos + diagnostics + evaluation + coverage)
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    defaults:
+      run:
+        working-directory: runtime
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: runtime/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: TypeScript build
+        run: npm run build
+
+      - name: Chaos matrix (fault injection)
+        env:
+          SWARM_STORE_DIR: ${{ runner.temp }}/cordiswarm-store-chaos
+        run: npm run chaos
+
+      - name: Recovery matrix
+        env:
+          SWARM_STORE_DIR: ${{ runner.temp }}/cordiswarm-store-recovery
+        run: npm run recovery
+
+      - name: Diagnostics matrix
+        env:
+          SWARM_STORE_DIR: ${{ runner.temp }}/cordiswarm-store-diag
+        run: npm run diag
+
+      - name: Evaluation suite
+        env:
+          SWARM_STORE_DIR: ${{ runner.temp }}/cordiswarm-store-eval
+        run: npm run eval
+
+      - name: Coverage gate
+        run: npm run coverage
+
+      - name: Upload matrix reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cordiswarm-matrix-reports
+          path: |
+            runtime/reports/*.json
+            runtime/coverage/coverage-summary.json
+          if-no-files-found: ignore
+
+  reports:
+    name: Reports (matrices + benchmark + audit)
+    # 审计读取磁盘上的 chaos/recovery/diag/eval 报告；本作业先重新生成这些报告，
+    # 让审计校验的是本轮证据，而不是仓库里已提交的历史报告。
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-24.04' }}
+    defaults:
+      run:
+        working-directory: runtime
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: runtime/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: TypeScript build
+        run: npm run build
+
+      - name: Chaos matrix (fault injection)
+        env:
+          SWARM_STORE_DIR: ${{ runner.temp }}/cordiswarm-store-audit-chaos
+        run: npm run chaos
+
+      - name: Recovery matrix
+        env:
+          SWARM_STORE_DIR: ${{ runner.temp }}/cordiswarm-store-audit-recovery
+        run: npm run recovery
+
+      - name: Diagnostics matrix
+        env:
+          SWARM_STORE_DIR: ${{ runner.temp }}/cordiswarm-store-audit-diag
+        run: npm run diag
+
+      - name: Evaluation suite
+        env:
+          SWARM_STORE_DIR: ${{ runner.temp }}/cordiswarm-store-audit-eval
+        run: npm run eval
+
+      - name: Benchmark (3 rounds, fast)
+        env:
+          BENCH_ROUNDS: "3"
+          SWARM_STORE_DIR: ${{ runner.temp }}/cordiswarm-store-bench
+        run: npm run bench
+
+      - name: Audit (5 rounds, fast)
+        env:
+          AUDIT_ROUNDS: "5"
+          SWARM_STORE_DIR: ${{ runner.temp }}/cordiswarm-store-audit
+        run: npm run audit
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cordiswarm-reports
+          path: |
+            runtime/reports/benchmark-report.json
+          if-no-files-found: ignore

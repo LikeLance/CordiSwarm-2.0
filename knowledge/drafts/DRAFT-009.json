@@ -1,0 +1,26 @@
+{
+  "id": "DRAFT-009",
+  "title": "小样本固定临界值 + 未校正多重比较",
+  "category": "statistics",
+  "severity": "major",
+  "error_signature": [
+    "Student-t",
+    "自由度",
+    "Holm",
+    "固定临界值",
+    "配对检验"
+  ],
+  "root_cause": "小样本用固定临界值替代 t 分布临界值产生偏差，多组比较缺校正",
+  "behavioral_root_cause": "沿用常见固定临界值而忽视样本自由度",
+  "rec_approach": "按自由度计算 Student-t 区间；输出配对差值、效应量、胜负计数，并对多重检验做 Holm 校正",
+  "forbid": [
+    "对小样本用固定临界值",
+    "未校正的多重比较或多次相关检验"
+  ],
+  "principles": [
+    "P-STAT-001"
+  ],
+  "prescan_pattern": "",
+  "last_updated": "2026-08-27",
+  "status": "draft"
+}

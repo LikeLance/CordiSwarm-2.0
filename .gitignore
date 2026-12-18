@@ -1,0 +1,144 @@
+# Upstream reference clones are kept as local learning archives, not project source.
+archive/upstream/
+
+# Python build and cache artifacts.
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.venv/
+env/
+
+# Editor and operating-system metadata.
+.DS_Store
+Thumbs.db
+
+# SciFlow 画板私有数据（画板/私人模板库/自定义模块）——不随插件源码发布、不进版本库。
+dsh-neural-paper/flows/
+
+# 知识图谱本地命中度量（引擎命中回写，随 PR 汇聚会造成知识文件 diff 冲突）。
+.metrics-local.json
+
+# Security: SSH keys / plaintext passwords — MUST NOT be pushed.
+tools/backup_ssh_key.txt
+tools/cancon_ssh_key.txt
+tools/askpass.cmd
+tools/askpass.ps1
+
+# GitHub 100MB limit — oversized build artifacts.
+tools/torch241_das.tar.gz
+
+
+# Build artifacts / extracted third-party wheel sources — not project source.
+tools/*.tar.gz
+tools/wheels/
+
+
+# Unrelated / private content — tools (PDF2MD), paper drafts, project state.
+tools/*
+# Allow specific tool scripts to be tracked (rest stays excluded).
+!tools/README.md
+!tools/sync-remote.sh
+!tools/git-now.sh
+Paper/
+Project_DepthAttnCNN/
+Project_MultiViewBreast/
+.neural-paper/
+
+
+# SciFlow plugin (unrelated to paper skill).
+dsh-neural-paper/
+
+# Paper corpus KB (separate skill, not part of neural-paper-workflow).
+skills/paper-corpus-kb/
+
+# Node runtime (M2/M3 平台子系统) 依赖与构建产物——不入库；store 为运行时本地数据。
+runtime/node_modules/
+runtime/dist/
+runtime/store/
+
+# Web 工作台（前端）依赖与构建产物。
+web/node_modules/
+web/dist/
+gateway/target/
+
+# 受版权保护的原始论文 PDF（仅本机分析用，不入版本库）。
+openJiuwen.pdf
+
+.workbuddy/
+
+# vitest 覆盖率产物
+runtime/coverage/
+
+# vitest Windows 缓存产物
+*.timestamp-*.mjs
+
+# WorkBuddy 会话记忆与本地工具数据——不随仓库分发。
+.workbuddy/
+
+# 蜂群运行时本地数据（JSONL 事件/状态/实验目录）。
+runtime/store/
+
+# 浏览器验收截图产物（本地验收运行生成，不入版本库）。
+output/
+web/output/
+
+# TypeScript 构建过程产物。
+runtime/vitest.config.ts.timestamp-*.mjs
+runtime/llm/__pycache__/
+
+# Mimosa 本机运行态（finding ledger、hook 状态与报告，不随仓库分发）。
+.mimosa/
+tools/commit-now.sh
+tools/push-now.sh
+
+# AgentTeams 本机协作状态（团队、任务与邮箱存档，不随仓库分发）。
+.agent-teams/
+
+# Runtime 服务日志（本地运行产物）。
+runtime/*.log
+
+# 基准证据：清单与报告入库；公开数据集与第三方 nltk 数据可再下载（MANIFEST.json 已固定 sha256）。
+benchmarks/ifeval/nltk_data/
+benchmarks/swe-bench-verified/
+
+# Playwright MCP 浏览器会话缓存（本机运行产物）。
+.playwright-mcp/
+.superpowers/
+
+# Rust 编译产物
+native/target/
+
+# Git worktree 目录
+.worktrees/
+
+# 根目录临时截图（验收产物，不入版本库）
+/*.png
+
+# web 环境变量（防误提交密钥）
+web/.env
+
+# Agent 上下文记忆（本机运行产物）
+.agents/
+
+# 工作流草稿
+.zcode/workflow-drafts/
+
+# Playwright CLI 本地缓存（含 node_modules，不入版本库）
+.playwright-cli/
+
+# Local configuration, private notes and machine-specific synchronization helpers.
+.env
+.env.*
+!.env.example
+/.zcode/
+/USER-REQUIREMENTS.md
+/tools/sync-remote.sh
+/tools/git-now.sh
+/tools/README.md
+/agent-workbench.design/validation-report.json
+/agent-workbench.design/runtime-orchestration-summary.json
+
+# Local reports and machine-specific runtime data. Public examples live in docs/acceptance.
+/runtime/reports/
+/benchmarks/reports/

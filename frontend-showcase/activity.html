@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#080b0d">
+    <title>CordiSwarm · 运行记录</title>
+    <link rel="stylesheet" href="assets/styles.css">
+    <script>document.documentElement.classList.add('js');</script>
+  </head>
+  <body data-page="activity">
+    <noscript><p class="noscript-note">当前浏览器已禁用 JavaScript：页面内容可正常阅读，导航、筛选与搜索等交互功能不可用。</p></noscript>
+    <aside class="sidebar" data-sidebar></aside>
+    <header class="topbar" data-topbar></header>
+    <main class="main">
+      <section class="page-heading reveal">
+        <div><p class="eyebrow">Audit timeline</p><h1>运行记录</h1><p>将工具调用、产物、状态和验证结果分层展示，保留可以逐步追溯的完整执行证据。</p></div>
+        <div class="heading-actions"><button class="secondary-button" type="button" data-toast="时间线已刷新"><span data-icon="refresh"></span>刷新</button><button class="primary-button" type="button" data-toast="当前视图已导出"><span data-icon="external"></span>导出记录</button></div>
+      </section>
+      <div class="directory-bar reveal">
+        <div class="filter-group" aria-label="记录筛选"><button class="filter-chip is-active" type="button" data-log-filter="all">全部事件</button><button class="filter-chip" type="button" data-log-filter="success">成功</button><button class="filter-chip" type="button" data-log-filter="running">运行中</button><button class="filter-chip" type="button" data-log-filter="warning">需关注</button></div>
+        <span data-log-count role="status" aria-live="polite">6 条记录</span>
+      </div>
+      <section class="timeline-layout">
+        <article class="panel timeline-panel reveal">
+          <header class="panel-header"><div class="panel-heading"><h2>执行时间线</h2><p>多时相卫星影像变化检测</p></div><span class="status-pill mint">实时</span></header>
+          <div class="log-table-head"><span>时间</span><span>Agent</span><span>事件</span><span>状态</span><span></span></div>
+          <div class="log-row" data-log-row data-kind="success">
+            <div class="log-row-main"><time class="log-time">16:42:18</time><span class="log-agent"><span class="agent-avatar" style="--tone:var(--mint)">VL</span><span>Validator-02</span></span><span class="log-message">完整性门禁通过，14 个产物归属正确</span><span class="status-pill mint">成功</span><button class="log-toggle" type="button" aria-label="展开事件" aria-expanded="false" data-log-toggle><span data-icon="chevron"></span></button></div>
+            <div class="log-detail"><pre>event: gate.completed | stage: validation | artifact_count: 14 | invalid_count: 0</pre><pre>schema: passed | ownership: passed | reproducibility: passed | statistics: pending</pre></div>
+          </div>
+          <div class="log-row" data-log-row data-kind="running">
+            <div class="log-row-main"><time class="log-time">16:39:54</time><span class="log-agent"><span class="agent-avatar" style="--tone:var(--mint)">WK</span><span>Worker-03</span></span><span class="log-message">训练进度更新：epoch 68 / 90，val_F1 0.9174</span><span class="status-pill sky">运行中</span><button class="log-toggle" type="button" aria-label="展开事件" aria-expanded="false" data-log-toggle><span data-icon="chevron"></span></button></div>
+            <div class="log-detail"><pre>event: experiment.progress | job: changeformer-baseline | seed: 20260920 | epoch: 68</pre><pre>train_loss: 0.0841 | val_F1: 0.9174 | GPU: 91% | ETA: 00:18:42</pre></div>
+          </div>
+          <div class="log-row" data-log-row data-kind="success">
+            <div class="log-row-main"><time class="log-time">16:34:07</time><span class="log-agent"><span class="agent-avatar" style="--tone:var(--sky)">EX</span><span>Explorer-01</span></span><span class="log-message">证据索引完成：42 篇论文，7 个候选基线</span><span class="status-pill mint">成功</span><button class="log-toggle" type="button" aria-label="展开事件" aria-expanded="false" data-log-toggle><span data-icon="chevron"></span></button></div>
+            <div class="log-detail"><pre>event: evidence.indexed | sources: 42 | baselines: 7 | confidence: 0.93</pre><pre>BIT | ChangeFormer | SNUNet-CD | DSIFN | ChangeStar | DMINet | MambaBCD</pre></div>
+          </div>
+          <div class="log-row" data-log-row data-kind="warning">
+            <div class="log-row-main"><time class="log-time">16:28:32</time><span class="log-agent"><span class="agent-avatar" style="--tone:var(--amber)">OR</span><span>Orchestrator</span></span><span class="log-message">GPU 资源冲突，已将 Worker-05 移至备用队列</span><span class="status-pill amber">已处理</span><button class="log-toggle" type="button" aria-label="展开事件" aria-expanded="false" data-log-toggle><span data-icon="chevron"></span></button></div>
+            <div class="log-detail"><pre>event: scheduler.rebalanced | conflict: GPU-1 | source: Worker-05 | target: GPU-2</pre><pre>checkpoint: saved | wait_time: 38s | retries: 0 | data_loss: none</pre></div>
+          </div>
+          <div class="log-row" data-log-row data-kind="success">
+            <div class="log-row-main"><time class="log-time">16:21:11</time><span class="log-agent"><span class="agent-avatar" style="--tone:var(--violet)">KB</span><span>Memory-Node</span></span><span class="log-message">召回 8 条相关实验经验并注入计划上下文</span><span class="status-pill mint">成功</span><button class="log-toggle" type="button" aria-label="展开事件" aria-expanded="false" data-log-toggle><span data-icon="chevron"></span></button></div>
+            <div class="log-detail"><pre>event: memory.recalled | entries: 8 | collection: change-detection | mean_score: 0.87</pre><pre>data split leakage | boundary loss tuning | seed stability | tile overlap</pre></div>
+          </div>
+          <div class="log-row" data-log-row data-kind="success">
+            <div class="log-row-main"><time class="log-time">16:17:03</time><span class="log-agent"><span class="agent-avatar" style="--tone:var(--mint)">OR</span><span>Orchestrator</span></span><span class="log-message">创建执行图并分配 6 个角色节点</span><span class="status-pill mint">成功</span><button class="log-toggle" type="button" aria-label="展开事件" aria-expanded="false" data-log-toggle><span data-icon="chevron"></span></button></div>
+            <div class="log-detail"><pre>event: run.started | run_id: RUN-024 | nodes: 6 | parallel_limit: 4</pre><pre>objective parsed | criteria bound | evidence keys ready | scheduler started</pre></div>
+          </div>
+        </article>
+        <aside class="panel run-summary reveal">
+          <header class="panel-header"><div class="panel-heading"><h2>运行摘要</h2><p>意图拟合状态</p></div><button class="icon-button" type="button" aria-label="复制运行编号" data-copy="RUN-024"><span data-icon="copy"></span></button></header>
+          <div class="summary-hero"><div class="summary-ring"><span><strong>91%</strong><small>ALIGNMENT</small></span></div><h2>接近用户目标</h2><p>3 项标准满足，1 项等待统计门禁</p></div>
+          <div class="summary-list">
+            <div class="summary-item"><span>运行状态</span><strong style="color:var(--mint)">RUNNING</strong></div><div class="summary-item"><span>持续时间</span><strong>01:25:15</strong></div><div class="summary-item"><span>消息事件</span><strong>1,284</strong></div><div class="summary-item"><span>产物</span><strong>14</strong></div><div class="summary-item"><span>Agent</span><strong>6 / 12</strong></div><div class="summary-item"><span>成本</span><strong>$4.82</strong></div>
+          </div>
+        </aside>
+      </section>
+    </main>
+    <script src="assets/app.js"></script>
+  </body>
+</html>

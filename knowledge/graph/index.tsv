@@ -1,0 +1,32 @@
+id	title	keywords	category	severity	last_updated	ktype
+NP001	多比较膨胀：多假设未校正把噪声当信号	多比较膨胀：多假设未校正把噪声当信号 statistics multiple comparison multiple comparison 未.*校正 未.*校正 多.*假设 多.*假设	statistics	major	2026-08-24	error
+NP002	泄漏红旗：AUC=1.0 好得反常	泄漏红旗：AUC=1.0 好得反常 leakage AUC.*1\.0 AUC.*1\.0 好得可疑 好得可疑 泄漏 泄漏	leakage	critical	2026-08-24	error
+NP003	外部测试集污染：冻结集参与调参/选阈值/伪标签微调	外部测试集污染：冻结集参与调参/选阈值/伪标签微调 leakage 外部.*(微调 外部.*(微调 伪标签 伪标签 调参) 调参) BUSI.*(参与 BUSI.*(参与 迭代) 迭代) 外部.*冻结 外部.*冻结	leakage	critical	2026-08-28	error
+NP004	不可复现数字进稿：论文数字无法复算被评审拆穿	不可复现数字进稿：论文数字无法复算被评审拆穿 compliance (AUC (AUC Accuracy Accuracy p\s*[<≤=].*无法复现 p\s*[<≤=].*无法复现 数字.*不一致 数字.*不一致	compliance	critical	2026-08-28	error
+NP005	医学AI单点指标缺不确定性：无CI/显著性/患者级划分	医学AI单点指标缺不确定性：无CI/显著性/患者级划分 statistics AUC.*(无 AUC.*(无 没有).*(CI 没有).*(CI 置信 置信 显著) 显著) 单点指标 单点指标 缺.*bootstrap 缺.*bootstrap	statistics	major	2026-08-27	error
+NP006	对比实验主表膨胀：集成混为单模型、消融版本混排	对比实验主表膨胀：集成混为单模型、消融版本混排 method 主表.*(过多 主表.*(过多 膨胀) 膨胀) 集成.*单模型 集成.*单模型 消融.*主表 消融.*主表	method	major	2026-08-27	error
+NP007	方法命名虚高：普通融合/多分支加权当创新机制	方法命名虚高：普通融合/多分支加权当创新机制 writing MoE.*(融合 MoE.*(融合 加权 加权 ensemble) ensemble) 方法.*(偏虚 方法.*(偏虚 堆叠) 堆叠)	writing	major	2026-08-27	error
+NP008	代理/伪标签数据指标冒充目标域或临床性能	代理/伪标签数据指标冒充目标域或临床性能 leakage 代理 代理 伪标签 伪标签 合成 合成 冒充 冒充	leakage	critical	2026-08-28	error
+NP009	训练期最佳验证点被当作独立测试结果	训练期最佳验证点被当作独立测试结果 statistics best best 最佳验证 最佳验证 独立评估 独立评估 训练期 训练期	statistics	major	2026-08-27	error
+NP010	二值掩膜插值再阈值化导致指标虚高	二值掩膜插值再阈值化导致指标虚高 method bilinear bilinear 插值.*Dice 插值.*Dice NEAREST NEAREST resize.*阈值 resize.*阈值	method	major	2026-08-27	error
+NP011	消融组同时开关多模块导致无法归因	消融组同时开关多模块导致无法归因 method 消融 消融 ablat ablat 混杂 混杂 归因 归因	method	critical	2026-08-27	error
+NP012	训练-推理输入分布不对齐：GT mask 训练/预测 mask 推理	训练-推理输入分布不对齐：GT mask 训练/预测 mask 推理 method gt_mask gt_mask 真值.*mask 真值.*mask 分布.*偏移 分布.*偏移 train.*inference.*mismatch train.*inference.*mismatch	method	major	2026-08-27	error
+NP013	滑窗评估重叠像素重复计数导致指标虚高	滑窗评估重叠像素重复计数导致指标虚高 statistics 滑窗 滑窗 sliding sliding patch patch 重叠 重叠 去重 去重	statistics	major	2026-08-27	error
+NP014	单折/单种子结论不可靠：主结论须五折 OOF 与多种子	单折/单种子结论不可靠：主结论须五折 OOF 与多种子 statistics 单折 单折 fold.?1 fold.?1 单种子 单种子 五折 五折 OOF OOF	statistics	critical	2026-08-27	error
+NP015	短预算/筛选实验被包装成正式结论	短预算/筛选实验被包装成正式结论 process screening screening 筛选 筛选 短预算 短预算 限批次 限批次 smoke smoke	process	critical	2026-08-27	error
+NP016	配置漂移/checkpoint 未锁配置导致复用与续跑不可复现	配置漂移/checkpoint 未锁配置导致复用与续跑不可复现 process 配置漂移 配置漂移 配置哈希 配置哈希 复用旧结果 复用旧结果 resume resume 快照 快照 SHA SHA	process	major	2026-08-27	error
+NP017	公开数据集来源与许可未核验即使用	公开数据集来源与许可未核验即使用 compliance 许可 许可 license license 二手 二手 镜像 镜像 重打包 重打包 数据引用 数据引用	compliance	critical	2026-08-28	error
+NP018	DICOM 序列排序/HU 转换错误导致体数据错乱	DICOM 序列排序/HU 转换错误导致体数据错乱 method RescaleSlope RescaleSlope RescaleIntercept RescaleIntercept SliceLocation SliceLocation ImagePositionPatient ImagePositionPatient HU HU	method	major	2026-08-27	error
+NP019	引用元数据未核验：页码/DOI/BibTeX 错误	引用元数据未核验：页码/DOI/BibTeX 错误 citation BibTeX BibTeX DOI DOI 页码 页码 CrossRef CrossRef arXiv arXiv	citation	major	2026-08-27	error
+NP020	候选价值公式 C.1：五因子机械打分 + 硬否决排序	候选价值公式 C.1：五因子机械打分 + 硬否决排序 idea	idea	major	2026-08-28	idea
+NP021	创新层级定级 L0-L3：先定级再立项，模块缝合为默认禁区	创新层级定级 L0-L3：先定级再立项，模块缝合为默认禁区 idea	idea	major	2026-08-28	idea
+NP022	创新四问审计：缝合单位/动机来源/故事上限/继承性	创新四问审计：缝合单位/动机来源/故事上限/继承性 idea	idea	major	2026-08-28	idea
+NP023	统计指标与置信区间管线：内部五折 OOF 均值±std + 外部图像级 bootstrap CI	统计指标与置信区间管线：内部五折 OOF 均值±std + 外部图像级 bootstrap CI experiment	experiment	major	2026-08-28	experiment
+NP024	受控比较统计：跨模型配对 bootstrap 与批量消融（AUC 差 CI + 经验 p）	受控比较统计：跨模型配对 bootstrap 与批量消融（AUC 差 CI + 经验 p） experiment	experiment	major	2026-08-28	experiment
+NP025	实验可信度防线：病例级泄漏检查 + 校准/安全门（预注册负对照与非扰动回归）	实验可信度防线：病例级泄漏检查 + 校准/安全门（预注册负对照与非扰动回归） experiment	experiment	major	2026-08-28	experiment
+NP026	训练加速：AMP 混合精度 + torch.compile + TF32	训练加速：AMP 混合精度 + torch.compile + TF32 perf	perf	major	2026-08-28	perf
+NP027	显存优化：梯度检查点 + DataLoader 并行/内存固定 + 梯度累积分批	显存优化：梯度检查点 + DataLoader 并行/内存固定 + 梯度累积分批 perf	perf	major	2026-08-28	perf
+NP028	先剖析后优化：torch.profiler 工作流与可复现计时	先剖析后优化：torch.profiler 工作流与可复现计时 perf	perf	major	2026-08-28	perf
+NP029	摘要公式：背景-缺口-方法-结果-结论 + 结果数字绑定证据	摘要公式：背景-缺口-方法-结果-结论 + 结果数字绑定证据 writing	writing	major	2026-08-28	writing
+NP030	结果节先结论后证据：'威胁→回答'结构 + 与 evidence-map 一一对应	结果节先结论后证据：'威胁→回答'结构 + 与 evidence-map 一一对应 writing	writing	major	2026-08-28	writing
+NP031	润色纪律：术语全文一致 + 抑制空泛形容 + 数字漂移检查	润色纪律：术语全文一致 + 抑制空泛形容 + 数字漂移检查 writing	writing	major	2026-08-28	writing

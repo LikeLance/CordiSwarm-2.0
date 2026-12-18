@@ -1,0 +1,22 @@
+{
+  "id": "NP002",
+  "title": "泄漏红旗：AUC=1.0 好得反常",
+  "category": "leakage",
+  "severity": "critical",
+  "error_signature": [
+    "AUC.*1\\.0",
+    "好得可疑",
+    "泄漏"
+  ],
+  "root_cause": "训练/验证划分泄漏或标签循环导致指标虚高",
+  "behavioral_root_cause": "",
+  "rec_approach": "查泄漏：划分是否按病例聚类、标签是否混入特征、探针是否复用测试信息",
+  "forbid": [
+    "把 AUC≈1.0 直接当强信号"
+  ],
+  "principles": [],
+  "prescan_pattern": "",
+  "last_updated": "2026-08-24",
+  "status": "formal",
+  "ktype": "error"
+}

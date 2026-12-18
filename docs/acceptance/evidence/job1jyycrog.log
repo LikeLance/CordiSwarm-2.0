@@ -1,0 +1,5 @@
+[2026-12-18T02:10:11.843Z] [identity] job1jyycrog-mxscp7nn-7ddn
+[2026-12-18T02:10:11.843Z] [start] node lookup.mjs
+[2026-12-18T02:10:11.852Z] [identity] job1jyycrog-mxscp7nn-7ddn pid=69928
+[2026-12-18T02:10:11.926Z] [stdout] scan queries 2000 hits 1600 ms 6.145600000000002
+[2026-12-18T02:10:11.973Z] [exit] code=0 signal=null

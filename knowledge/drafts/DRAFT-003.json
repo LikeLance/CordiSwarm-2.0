@@ -1,0 +1,23 @@
+{
+  "id": "DRAFT-003",
+  "title": "自动生成架构图未对照源码核验",
+  "category": "figure",
+  "severity": "major",
+  "error_signature": [
+    "悬空节点",
+    "连线交叉",
+    "图与代码不符",
+    "误画"
+  ],
+  "root_cause": "流程图/架构图由脚本生成后未对照真实源码核验输入、分支、融合、回退关系，出现悬空节点、穿线、错误加号",
+  "behavioral_root_cause": "信任自动化生成 -> 跳过逐图核对",
+  "rec_approach": "每张图对照源码核验拓扑；中英文分别读图；连线单一语义；节点必须有来源与去向；核验通过后再导出多格式",
+  "forbid": [
+    "不核对源码就交付架构图",
+    "用节点内文字代替真实连线拓扑"
+  ],
+  "principles": [],
+  "prescan_pattern": "",
+  "last_updated": "2026-08-27",
+  "status": "draft"
+}

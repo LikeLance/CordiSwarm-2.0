@@ -1,0 +1,43 @@
+{
+  "name": "cordiswarm-runtime",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "cordiswarm": "./bin/cordiswarm.js"
+  },
+  "files": [
+    "dist",
+    "bin"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "test:archive": "vitest run tests/archive.test.ts tests/e2e/swarm-archive-closed-loop.test.ts",
+    "coverage": "npm run build && vitest run --coverage",
+    "chaos": "node src/server.ts chaos",
+    "recovery": "node src/server.ts recovery",
+    "diag": "node src/server.ts diag",
+    "eval": "node src/server.ts eval",
+    "golden": "node scripts/golden.mjs",
+    "demo": "node src/server.ts demo",
+    "e2e": "node src/server.ts e2e",
+    "run": "node src/server.ts run",
+    "bench": "node src/server.ts bench",
+    "audit": "node src/server.ts audit",
+    "dev": "node --watch src/server.ts",
+    "lint": "eslint src/"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.33.0",
+    "@types/node": "^24.13.3",
+    "@vitest/coverage-v8": "^2.1.9",
+    "eslint": "^9.33.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.44.0",
+    "vitest": "^2.1.9"
+  },
+  "dependencies": {
+    "@cordisjs/core": "^4.0.0-beta.5",
+    "yaml": "^2.9.1"
+  }
+}

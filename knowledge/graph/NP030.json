@@ -1,0 +1,27 @@
+{
+  "id": "NP030",
+  "title": "结果节先结论后证据：'威胁→回答'结构 + 与 evidence-map 一一对应",
+  "category": "writing",
+  "severity": "major",
+  "error_signature": [],
+  "ktype": "writing",
+  "rec_approach": "结果/评估节每个小节标题或首句 = 一个对有效性威胁的显式回答（如\"增益来自机制还是扰动?\"\"换分布还成立吗?\"），而非\"Dataset A 结果\"的流水账；小节内先写结论句（命题）再给支持证据（experiment_id\\/图表\\/registry 行）；每节末输出主张-证据映射表（主张|证据experiment_id|状态 supported\\/weakened\\/pending）；weakened 与 pending 不写成事实，与 evidence-map 的 supported\\/weakened 一一对应；每个正结论小节至少配一个威胁小节，威胁小节答案不得全是\"没问题\"。写完用 check_number_drift.py 校数字。",
+  "forbid": [
+    "结果节用\"数据集 + 结果数字\"的流水账标题掩盖论证",
+    "把 evidence-map 标为 weakened/pending 的主张写成事实断言"
+  ],
+  "principles": [
+    "P-STAT-002",
+    "P-HONESTY-001"
+  ],
+  "prescan_pattern": "(结果|评估).*(数据集|Dataset).*结果|(几乎|全部|均).*(显著|大幅|明显)",
+  "last_updated": "2026-08-28",
+  "status": "formal",
+  "verification_cmd": "反提纲映射：每节主论断 -> 每段主题句 -> 每段论据 -> 在 evidence-map 命中 supported/weakened/pending",
+  "rec_command": "python skills/neural-paper-workflow/scripts/check_number_drift.py --manuscript manuscript.tex --metrics .neural-paper/metrics.csv --warn",
+  "rec_auto_fix": false,
+  "forbid_reason": "流水账与未背书主张无法让审稿人在实验强度维度建立论证",
+  "forbid_consequence": "缺乏威胁-回答结构 -> 审稿质疑实验强度与证据强度",
+  "fallback_approach": "consult runbook-writing.md 威胁→回答结构与主张-证据映射表",
+  "fallback_command": "grep 威胁|主张-证据映射 references/runbook-writing.md"
+}

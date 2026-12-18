@@ -1,0 +1,24 @@
+{
+  "id": "DRAFT-008",
+  "title": "自设计可靠性/置信度指标未验证与任务相关性",
+  "category": "statistics",
+  "severity": "major",
+  "error_signature": [
+    "reliability",
+    "可靠性",
+    "置信",
+    "Spearman",
+    "相关"
+  ],
+  "root_cause": "组合可靠性等诊断公式未经实证，可能与目标任务指标负相关，不能支撑方法有效性",
+  "behavioral_root_cause": "造出公式后直接当创新引用，未先做相关性检验",
+  "rec_approach": "用 Spearman/Pearson 验证可靠性/置信度与任务指标的相关方向与显著性；负相关时修正公式或剔除，不能引用",
+  "forbid": [
+    "未验证相关性的诊断指标写入论文作为贡献",
+    "只看相关符号而忽略显著性与样本量"
+  ],
+  "principles": [],
+  "prescan_pattern": "",
+  "last_updated": "2026-08-27",
+  "status": "draft"
+}

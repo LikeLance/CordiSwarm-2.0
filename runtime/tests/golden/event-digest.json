@@ -1,0 +1,19 @@
+{
+  "scenario": "distributed-core",
+  "seed": 20260901,
+  "entries": [
+    {
+      "name": "scheduler-sync",
+      "digest": "0x88c8f6a1"
+    },
+    {
+      "name": "gossip-4n",
+      "digest": "0x17e69d0e"
+    },
+    {
+      "name": "tx-2pc",
+      "digest": "0x34ed0d16"
+    }
+  ],
+  "updatedAt": "2026-09-01T15:16:10.016Z"
+}

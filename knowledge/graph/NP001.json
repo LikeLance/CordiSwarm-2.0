@@ -1,0 +1,24 @@
+{
+  "id": "NP001",
+  "title": "多比较膨胀：多假设未校正把噪声当信号",
+  "category": "statistics",
+  "severity": "major",
+  "error_signature": [
+    "multiple comparison",
+    "未.*校正",
+    "多.*假设"
+  ],
+  "root_cause": "多假设同时检验，未做 FWER/FDR 校正，个别 p<0.05 为随机涌现",
+  "behavioral_root_cause": "渴望正向结果 -> 直接解读 p 值 -> 未先做多重比较控制",
+  "rec_approach": "对假设族做 Holm/Bonferroni 或 FDR(BH) 校正；显著判据用校正后 p",
+  "forbid": [
+    "逐个假设单独解读原始 p 值"
+  ],
+  "principles": [
+    "P-STAT-001"
+  ],
+  "prescan_pattern": "p\\s*[<≤]\\s*0\\.05",
+  "last_updated": "2026-08-24",
+  "status": "formal",
+  "ktype": "error"
+}

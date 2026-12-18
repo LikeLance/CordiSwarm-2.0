@@ -1,0 +1,16 @@
+{
+  "id": "NP023",
+  "title": "统计指标与置信区间管线：内部五折 OOF 均值±std + 外部图像级 bootstrap CI",
+  "ktype": "experiment",
+  "category": "experiment",
+  "severity": "major",
+  "error_signature": [],
+  "rec_approach": "内部用 aggregate_metrics.py 计算 pooled + 每折（--per-fold，固定 --threshold 0.50），报告五折 OOF 均值±std（不用单折冒充五折）；外部模型完全冻结、identity-only 预处理、固定阈值 0.50，用 bootstrap_ci.py 图像级 1,000 次 percentile bootstrap；内部配对比较用 --clustered 病例聚类 10,000 次；全部固定 --seed 42 保证可复现。验收断言每份报告顶层 threshold_source 以 frozen_runtime_default 开头、CI 方法（图像级 vs 病例聚类）与 replicates/seed 自描述不混用；区间重叠时不得声称『显著优于』。",
+  "verification_cmd": "复跑同一预测包得同数；检查报告顶层含 threshold 与 threshold_source=frozen_runtime_default; no external threshold tuning，CI 方法与种子逐项核对",
+  "rec_command": "python skills/neural-paper-workflow/scripts/aggregate_metrics.py --predictions runs/EXP-001/predictions.csv --per-fold --out runs/EXP-001/metrics.json | python skills/neural-paper-workflow/scripts/bootstrap_ci.py --predictions runs/EXP-001/predictions.csv --metric auc --clustered --replicates 10000 --seed 42 --out runs/EXP-001/ci.json",
+  "principles": [
+    "P-STAT-002"
+  ],
+  "last_updated": "2026-08-28",
+  "status": "formal"
+}

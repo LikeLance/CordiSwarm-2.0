@@ -1,0 +1,24 @@
+{
+  "id": "R014",
+  "title": "验证阶段实验生产统计管线（指标聚合→CI→配对比较→消融→校准/安全门）",
+  "stage": "validation",
+  "topics": [
+    "metrics",
+    "bootstrap",
+    "paired",
+    "ablation",
+    "calibration",
+    "leakage",
+    "threshold"
+  ],
+  "metrics": [
+    "auc",
+    "accuracy",
+    "sensitivity",
+    "specificity",
+    "precision",
+    "f1"
+  ],
+  "adapted": true,
+  "source": "Neural_Paper_Skill validation runbook（np_run.py 生产级统计管线）"
+}

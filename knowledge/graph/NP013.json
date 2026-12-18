@@ -1,0 +1,25 @@
+{
+  "id": "NP013",
+  "title": "滑窗评估重叠像素重复计数导致指标虚高",
+  "category": "statistics",
+  "severity": "major",
+  "error_signature": [
+    "滑窗",
+    "sliding",
+    "patch",
+    "重叠",
+    "去重"
+  ],
+  "root_cause": "滑窗 patch 的重叠区域在逐 patch 统计指标时被重复计数，虚高分割/分类性能",
+  "behavioral_root_cause": "沿用基准工具默认评估而不检查统计单元",
+  "rec_approach": "评估改为源图像像素分区，每个重叠像素只归属一个 patch；记录 patch 尺寸、重叠量与源图划分",
+  "forbid": [
+    "对重叠滑窗 patch 逐块统计指标而不去重",
+    "使用与主流基准不可比的口径仍宣称 SOTA"
+  ],
+  "principles": [],
+  "prescan_pattern": "(滑窗|sliding|patch).*(重叠|overlap)",
+  "last_updated": "2026-08-27",
+  "status": "formal",
+  "ktype": "error"
+}

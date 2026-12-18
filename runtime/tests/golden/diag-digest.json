@@ -1,0 +1,15 @@
+{
+  "scenario": "diag-trace",
+  "seed": 20260930,
+  "entries": [
+    {
+      "name": "trace-swarm-normal",
+      "digest": "0x65b430ea"
+    },
+    {
+      "name": "trace-pipeline-fault",
+      "digest": "0xd2215f14"
+    }
+  ],
+  "updatedAt": "2026-09-02T03:35:04.306Z"
+}

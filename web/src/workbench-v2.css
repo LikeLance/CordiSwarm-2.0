@@ -1,0 +1,110 @@
+/* CordiSwarm 2.0 */
+:root[data-cs-theme="dark"],:root[data-theme="dark"]:not([data-cs-theme]){
+  --color-ink-1:#ecf3ff;--color-ink-2:#bccae2;--color-ink-3:#91a3c0;--color-ink-4:#7b8fad;--color-ink-5:#536781;
+  --color-bg-0:#080e1b;--color-surface-0:#0d1526;--color-surface-1:#111d32;--color-surface-2:#16233b;--color-surface-3:#1e304c;
+  --color-surface-1-solid:#111d32;--color-sidebar-fill:#0d1628;--color-sidebar-fill-solid:#0d1628;--color-elevated-fill:#182741;
+  --color-accent:#43d7ef;--color-accent-ink:#67e4fa;--color-accent-2:#76aaff;--color-on-accent:#071a29;
+  --color-accent-soft:#43d7ef17;--color-accent-line:#43d7ef50;--color-bubble:#16314b;
+  --color-stroke-1:#23324a;--color-stroke-2:#304461;--color-stroke-3:#435877;--color-border-l3:#24334a;--color-border-l4:#354768;
+  --color-business:var(--color-accent);--color-scrollbar-thumb:#33496b;--color-interactive-active:#4ca3ff1a;
+  --role-explorer:#59cbff;--role-worker:#af96ff;--role-validator:#54d5ad;
+  --color-warm:#b49bff;--color-flow-grid:#263757;--color-flow-edge:#627caa;--color-ok:#5ce3b3;
+}
+:root[data-cs-theme="light"]{
+  --color-bg-0:#f4f7fe;--color-surface-0:#f6f9fe;--color-surface-1:#fff;--color-surface-2:#f0f4fb;--color-surface-3:#e3edf9;
+  --color-ink-1:#182641;--color-ink-2:#3f5373;--color-ink-3:#576d8c;--color-ink-4:#647895;
+  --color-accent:#087f9e;--color-accent-ink:#066887;--color-accent-2:#5069c6;--color-accent-line:#a2d9f0;--color-accent-soft:#e0f4ff;
+  --color-sidebar-fill:#fcfdff;--color-sidebar-fill-solid:#fcfdff;--color-elevated-fill:#fff;--color-business:#067b9b;
+  --color-bubble:#e0f3ff;--color-stroke-1:#e0e7f2;--color-stroke-2:#cdd9ea;--color-stroke-3:#99aecc;--color-border-l3:#dae2ef;
+}
+#app{--color-text-primary:var(--color-ink-1);--color-text-secondary:var(--color-ink-3);--color-text-info:var(--color-accent-ink);
+  --color-background-primary:var(--color-surface-1-solid);--color-background-secondary:var(--color-surface-2);--color-border-secondary:var(--color-stroke-2)}
+#app .cs-main{background:radial-gradient(ellipse at 60% 26%,#6270ea12,transparent 60%),var(--color-bg-0)}
+#app .cs-main:before{background-size:32px 32px,32px 32px,auto;opacity:.36}
+#app .cs-topbar{flex:none;height:58px;border-bottom:1px solid var(--color-stroke-1);gap:6px;background:var(--color-surface-0)}
+#app .cs-top-actions{gap:1px}
+#app .cs-top-actions .cs-online-dot{display:none}
+#app .cs-brand-mark{width:33px;height:33px;background:linear-gradient(135deg,#5ae3f9,#779aff 68%,#af8cff);color:#07182f;border-radius:10px}
+#app .cs-brand-copy strong{letter-spacing:-.01em;font-weight:700;font-size:17px}
+#app .cs-brand-copy small{font-size:10px;letter-spacing:.1em}
+#app .cs-new-session{color:var(--color-on-accent);background:linear-gradient(105deg,var(--color-accent),var(--color-accent-2));border-radius:9px;box-shadow:none}
+#app .cs-session-row.selected{background:var(--color-accent-soft)}
+#app .cs-session-line strong svg{display:inline;margin-right:4px;color:var(--color-accent-ink)}
+#app .cs-session-row .cs-row-actions{gap:1px;background:var(--color-surface-1-solid);border-radius:8px}
+#app .cs-session-row .cs-row-actions button{width:25px}
+#app .cs-session-dot.queued{background:var(--color-warn)}
+#app .cs-session-dot.paused{background:#ad98ff}
+#app .cs-tree-seat{display:none}
+#app .cs-home{padding:0 clamp(16px,3vw,60px);max-width:860px;margin:auto;width:100%}
+#app .cs-home-inner{padding:32px 0;min-width:0}
+#app .cs-welcome{text-align:center;margin-bottom:20px}
+#app .cs-welcome-eyebrow{font:600 11px var(--font-mono);letter-spacing:.18em;margin:8px 0}
+#app .cs-welcome-eyebrow i{width:4px;height:4px;border-radius:50%;background:#a88bff}
+#app .cs-welcome-title{font-size:clamp(25px,2.5vw,38px);letter-spacing:.01em;margin:6px auto}
+#app .cs-welcome-sub{margin:10px auto 0;max-width:100%;color:var(--color-ink-3);font-size:13px}
+.v2-emblem{color:var(--color-accent);position:relative;height:85px;width:150px;margin:auto;display:grid;place-items:center}
+.v2-emblem:before{position:absolute;content:'';inset:-30px;background:radial-gradient(ellipse,#5c70ff2e,transparent 68%)}
+.v2-emblem svg{width:86px;filter:drop-shadow(0 0 9px #6297ff54)}
+#app .cs-context-row{margin:0 0 10px}
+#app .cs-work-modes{border-radius:12px;background:var(--color-surface-0)}
+#app .cs-work-card.selected{box-shadow:inset 0 0 0 1px var(--color-accent-line);background:var(--color-accent-soft)}
+#app .cs-work-card-desc{font-size:11px}
+#app .cs-composer{border:1px solid var(--color-stroke-2);box-shadow:0 10px 30px #03081b12}
+#app .cs-composer:focus-within{border-color:var(--color-accent);box-shadow:0 0 0 3px var(--color-accent-soft)}
+#app .cs-composer textarea{font-size:14px}
+#app .cs-examples{margin-top:24px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#app .cs-examples-label{grid-column:1/-1;display:flex;gap:6px;align-items:center}
+#app .cs-example-chip{border-radius:10px;padding:12px;display:flex;align-items:start;justify-content:space-between;gap:4px;text-align:left;font-size:12px;line-height:1.7;height:100%}
+#app .cs-example-chip svg{color:var(--color-accent-ink);flex:none;margin-top:3px}
+#app .v2-dock{display:flex;flex-direction:column;min-width:0;overflow:hidden;background:var(--color-sidebar-fill);border-left:1px solid var(--color-stroke-1)}
+#app .v2-dock>.plugin-rail{height:auto;min-height:0;flex:1;width:100%}
+.dock-nav,.dock-nav button,.v2-filters,.v2-foot,.v2-foot span{display:flex;align-items:center;gap:6px}
+.dock-nav{padding:0 13px;min-height:58px;border-bottom:1px solid var(--color-stroke-1)}
+.dock-nav button,.v2-filters button,.v2-filters select{color:var(--color-ink-3);font-size:13px;cursor:pointer;background:transparent;padding:7px 10px;border-radius:8px;border:0;white-space:nowrap}
+.dock-nav button:last-child{margin-left:auto}
+.dock-nav button:hover,.dock-nav .on,.v2-filters .on,.v2-filters button:hover{color:var(--color-accent-ink);background:var(--color-accent-soft)}
+.v2-filters{margin:3px 0 9px;gap:1px;justify-content:space-between}
+.v2-filters button,.v2-filters select{font-size:11.5px;padding:5px 6px}
+.v2-filters select{max-width:63px;padding-inline:1px}
+.v2-filters option{background:var(--color-surface-1-solid)}
+.v2-foot{height:33px;flex:none;gap:16px;font-size:11px;padding:0 15px;white-space:nowrap;background:var(--color-surface-0);border-top:1px solid var(--color-stroke-1);color:var(--color-ink-3)}
+.v2-foot span:first-child:before{content:'';width:6px;height:6px;border-radius:50%;background:var(--color-ok)}
+.v2-foot span.bad:first-child:before{background:var(--color-danger)}
+.v2-foot span:last-child{margin-left:auto}
+.v2-foot .key-link{cursor:pointer;background:none;border:none;font:inherit;color:var(--color-accent-ink)}
+.v2-foot span:nth-child(2){overflow:hidden;min-width:0}
+#app .web .web-node rect{fill:var(--color-surface-2);stroke:var(--color-stroke-3)}
+#app .web .web-node.st-running rect{fill:var(--color-accent-soft);stroke:var(--color-accent)}
+#app .web .web-node.is-captain rect{stroke:#ae98ff}
+#app .web .web-node.st-completed rect{stroke:var(--color-ok)}
+#app .web .web-node.st-failed rect,#app .web .web-node.st-blocked rect{stroke:var(--color-danger)}
+#app .web-node.is-focus rect{stroke-width:2.5}
+.web-edge.is-talk,.web-edge.is-active{stroke-dasharray:4 5;animation:flow 2s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-36}}
+@media(prefers-reduced-motion:reduce){.web-edge{animation:none!important}}
+@media(max-width:1023px){
+  #app .cs-topbar{padding-left:58px}
+  #app .cs-expand-floating{top:10px}
+  #app .cs-home{margin:auto;padding-inline:18px}
+  #app .cs-main{min-height:0}
+}
+@media(max-width:720px){
+  #app .cs-work-card-desc,.v2-foot span:nth-child(3),#app .cs-top-actions button:first-child{display:none}
+  #app .cs-topbar{gap:0;padding-right:4px}
+  #app .cs-examples{grid-template-columns:1fr;margin-top:14px}
+  #app .cs-example-chip{padding:8px 12px}
+  #app .cs-home-inner{padding:14px 0}
+  #app .cs-welcome{margin-bottom:10px}
+  .v2-emblem{height:54px}.v2-emblem svg{width:56px}
+  #app .cs-work-card{padding:8px}
+  .v2-foot{gap:8px;padding:0 10px}
+}
+
+#app .v2-dock{border-block:none;border-right:0}
+#app .cs-home .cs-workmode{display:none}
+#app .cs-session-row:has(.cs-menu-trigger[aria-expanded=true]) .cs-row-actions{display:flex;opacity:1}
+#app .cs-session-row .cs-row-actions{padding:0 2px}
+.v2-action{display:flex;align-items:center;gap:10px;padding:8px 12px;font-size:13px;background:none;color:var(--color-ink-1);border:0;cursor:pointer;width:100%;border-radius:6px}
+.v2-action:hover,.v2-action:focus-visible{background:var(--color-accent-soft);color:var(--color-accent-ink)}
+#app .swarm-particles{opacity:.25}
+@media(hover:none){#app .cs-session-row .cs-row-actions{display:flex;opacity:1}#app .cs-session-row .cs-session-time{opacity:0}}

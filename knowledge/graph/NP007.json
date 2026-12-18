@@ -1,0 +1,25 @@
+{
+  "id": "NP007",
+  "title": "方法命名虚高：普通融合/多分支加权当创新机制",
+  "category": "writing",
+  "severity": "major",
+  "error_signature": [
+    "MoE.*(融合",
+    "加权",
+    "ensemble)",
+    "方法.*(偏虚",
+    "堆叠)"
+  ],
+  "root_cause": "把多个成熟模块堆叠/加权融合包装成新机制（如普通集成命名 MoE），创新点回答不了'提出什么新机制'",
+  "behavioral_root_cause": "想突出创新 -> 起更高大上的名字 -> 审稿人看穿",
+  "rec_approach": "用 MoE/注意力/门控等名称前先满足定义：共享+路由专家、稀疏路由、负载均衡、严格消融；文献对照须同任务同类（如乳腺超声方法对照乳腺超声）",
+  "forbid": [
+    "把多分支加权融合直接命名 MoE",
+    "用非同任务文献当直接对照"
+  ],
+  "principles": [],
+  "prescan_pattern": "(MoE|专家|mixture)",
+  "last_updated": "2026-08-27",
+  "status": "formal",
+  "ktype": "error"
+}

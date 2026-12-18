@@ -1,0 +1,26 @@
+{
+  "id": "NP011",
+  "title": "消融组同时开关多模块导致无法归因",
+  "category": "method",
+  "severity": "critical",
+  "error_signature": [
+    "消融",
+    "ablat",
+    "混杂",
+    "归因"
+  ],
+  "root_cause": "消融时同时开关多个模块（解码器/辅助头等），增益无法归因到单一设计，结论失真",
+  "behavioral_root_cause": "为省算力把多个改动打包成一个消融组",
+  "rec_approach": "消融只改变单一因素；公共解码器/辅助模块在各组保持一致，并配同编码器基线对照",
+  "forbid": [
+    "一个消融组同时增删多个模块",
+    "把网格搜索组合冒充严格可比消融"
+  ],
+  "principles": [
+    "P-METHOD-001"
+  ],
+  "prescan_pattern": "消融.*(同时|开关|关闭|打开)",
+  "last_updated": "2026-08-27",
+  "status": "formal",
+  "ktype": "error"
+}

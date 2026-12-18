@@ -1,0 +1,34 @@
+{
+  "id": "NP003",
+  "title": "外部测试集污染：冻结集参与调参/选阈值/伪标签微调",
+  "category": "leakage",
+  "severity": "critical",
+  "error_signature": [
+    "外部.*(微调",
+    "伪标签",
+    "调参)",
+    "BUSI.*(参与",
+    "迭代)",
+    "外部.*冻结"
+  ],
+  "root_cause": "内部验证指标不理想时，把外部测试集当免费信号反复迭代/微调，使独立验证失去意义",
+  "behavioral_root_cause": "渴望更好看的外部数字 -> 让外部集反复参与模型选择 -> 独立验证泄漏",
+  "rec_approach": "外部测试集全程冻结：模型选择/融合权重/阈值/checkpoint 一律由内部验证确定，外部集仅做一次性最终复核，并在论文中写明该协议",
+  "forbid": [
+    "在外部测试集上做伪标签半监督微调",
+    "根据外部集结果反复挑选模块或阈值"
+  ],
+  "principles": [
+    "P-STAT-003"
+  ],
+  "prescan_pattern": "(伪标签|微调|外部).*(验证|测试)",
+  "last_updated": "2026-08-28",
+  "status": "formal",
+  "verification_cmd": "检查训练/选择脚本是否引用外部集路径；核对报告阈值来源是否为内部 OOF",
+  "rec_command": "np_run.py knowledge prescan manuscript/",
+  "forbid_reason": "外部集参与选择后其指标不再是独立泛化证据",
+  "forbid_consequence": "审稿质疑泄漏 -> 泛化声明失效",
+  "fallback_approach": "consult pitfall-catalog",
+  "fallback_command": "grep 外部验证 references/pitfall-catalog.md",
+  "ktype": "error"
+}

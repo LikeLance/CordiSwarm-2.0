@@ -1,0 +1,19 @@
+{
+  "id": "R012",
+  "title": "表格数字可复算校验（混淆矩阵反算 + 来源签名 + 冻结配置复跑）",
+  "stage": "writing",
+  "topics": [
+    "consistency",
+    "metrics",
+    "confusion-matrix",
+    "reproducibility",
+    "table"
+  ],
+  "metrics": [
+    "auc",
+    "accuracy",
+    "f1"
+  ],
+  "adapted": true,
+  "source": "本机 Codex 会话 019f60a1（同一冻结配置复跑 + 混淆矩阵反算核对）"
+}

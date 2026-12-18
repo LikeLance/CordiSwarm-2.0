@@ -1,0 +1,17 @@
+# recipe-catalog.tsv — 配方特征索引（缓存，可 --rebuild 重建；事实源是 recipes/R###.json）
+R001	医学影像分类统计报告骨架（bootstrap CI + 配对检验）	validation	bootstrap,imaging,medical,paired	auc,qwk	1	recipes\R001.json
+R002	CNN 架构图 figure-spec 三轨骨架（TikZ 导出）	figure	architecture,cnn,export,tikz	dpi	0	recipes\R002.json
+R003	医学影像二分类统一评测协议（病例级五折 + bootstrap CI + DeLong 配对 + 冻结外部集）	validation	bootstrap,classification,external,imaging,medical,paired	accuracy,auc,f1,sensitivity,specificity	1	recipes\R003.json
+R004	Response to Reviewer 样本量与防泄漏论证模板（病例级五折 + 外部集冻结句式）	writing	external,leakage,response,reviewer,sample,size	auc	1	recipes\R004.json
+R005	医学影像公开数据集接入清单（官方核验 + 许可 DOI + 溯源下载）	data	compliance,dataset,dicom,download,license		1	recipes\R005.json
+R006	DICOM 体数据预处理规范（空间排序 + Rescale HU 转换）	data	ct,dicom,hu,preprocessing,sorting		1	recipes\R006.json
+R007	期刊投稿信封套件（cover letter + Scope/Significance + Author Contributions）	writing	cover,credit,journal,letter,submission,writing		1	recipes\R007.json
+R008	医学影像分类主表对比基线选择（4 分类 + 2 分割，口径分离）	validation	ablation,baseline,classification,comparison,segmentation	auc	1	recipes\R008.json
+R009	外部数据集注册与冻结评估清单（多队列统一协议）	validation	dataset,evaluation,external,frozen,registry	auc,ci	1	recipes\R009.json
+R010	投稿前审稿级自查清单（统计/指标/实现细节/排版/伦理）	writing	checklist,compliance,review,statistics,writing		1	recipes\R010.json
+R011	类 LIDC 评分标注映射规范（malignancy 1-5 → 良/恶/不确定）	data	annotation,label,lidc,mapping,medical		1	recipes\R011.json
+R012	表格数字可复算校验（混淆矩阵反算 + 来源签名 + 冻结配置复跑）	writing	confusion,consistency,matrix,metrics,reproducibility,table	accuracy,auc,f1	1	recipes\R012.json
+R013	创新候选预注册与新颖性审计骨架（C.1 打分 + arXiv 撞车 + 四问）	conception	arxiv,audit,c1,fusion,idea,innovation,novelty		1	recipes\R013.json
+R014	验证阶段实验生产统计管线（指标聚合→CI→配对比较→消融→校准/安全门）	validation	ablation,bootstrap,calibration,leakage,metrics,paired,threshold	accuracy,auc,f1,precision,sensitivity,specificity	1	recipes\R014.json
+R015	PyTorch 训练/显存加速配方（AMP + torch.compile + TF32 + 梯度累积 + profiler 先剖析）	training	amp,checkpoint,compile,gradient,memory,optimization,perf,profiler,tf32,torch	throughput	1	recipes\R015.json
+R016	写作正向骨架（摘要公式 + 结果先结论后证据 + 润色纪律）	writing	abstract,consistency,evidence,map,number,polish,results,terminology		1	recipes\R016.json

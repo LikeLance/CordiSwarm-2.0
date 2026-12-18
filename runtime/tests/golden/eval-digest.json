@@ -1,0 +1,19 @@
+{
+  "scenario": "eval-suite",
+  "seed": 20261007,
+  "entries": [
+    {
+      "name": "eval-agents",
+      "digest": "0xfd4f41b5"
+    },
+    {
+      "name": "eval-library",
+      "digest": "0xdea9388c"
+    },
+    {
+      "name": "eval-run",
+      "digest": "0xad309a01"
+    }
+  ],
+  "updatedAt": "2026-09-02T08:18:39.217Z"
+}

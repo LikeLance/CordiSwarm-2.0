@@ -1,0 +1,23 @@
+{
+  "id": "DRAFT-005",
+  "title": "替换中间模块未重调下游融合/门控/阈值",
+  "category": "method",
+  "severity": "major",
+  "error_signature": [
+    "分割.*不等于.*分类",
+    "stacker",
+    "分布漂移",
+    "重训.*gate"
+  ],
+  "root_cause": "下游 stacker/gate/阈值按旧模块输出分布拟合，替换中间模块后分布漂移导致整条链路退化",
+  "behavioral_root_cause": "用中间指标（Dice）变好就以为端到端会变好",
+  "rec_approach": "换分割器/ROI 等中间模块后，用新输出重跑 OOF，重训/重选 stacker、门控、margin 与阈值，再做一次锁定外部复核",
+  "forbid": [
+    "只换中间模块不动下游融合器就下结论",
+    "以中间任务指标代替最终任务指标做决策"
+  ],
+  "principles": [],
+  "prescan_pattern": "",
+  "last_updated": "2026-08-27",
+  "status": "draft"
+}

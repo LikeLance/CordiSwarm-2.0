@@ -1,0 +1,26 @@
+{
+  "id": "NP012",
+  "title": "训练-推理输入分布不对齐：GT mask 训练/预测 mask 推理",
+  "category": "method",
+  "severity": "major",
+  "error_signature": [
+    "gt_mask",
+    "真值.*mask",
+    "分布.*偏移",
+    "train.*inference.*mismatch"
+  ],
+  "root_cause": "训练用真值输入、推理用预测输入（如 GT mask vs 预测 mask 的 ROI），分布漂移导致外部表现下降",
+  "behavioral_root_cause": "只优化训练阶段指标，忽略推理期输入来源差异",
+  "rec_approach": "训练阶段使用 OOF 预测生成的输入（如 segmenter-OOF mask 缓存）逼近推理分布，且缓存可复现",
+  "forbid": [
+    "训练用真值、推理用预测而不做对齐或披露",
+    "仅凭内部提升就宣称外部泛化"
+  ],
+  "principles": [
+    "P-METHOD-002"
+  ],
+  "prescan_pattern": "训练.*真值.*推理.*预测",
+  "last_updated": "2026-08-27",
+  "status": "formal",
+  "ktype": "error"
+}

@@ -1,0 +1,32 @@
+{
+  "id": "NP017",
+  "title": "公开数据集来源与许可未核验即使用",
+  "category": "compliance",
+  "severity": "critical",
+  "error_signature": [
+    "许可",
+    "license",
+    "二手",
+    "镜像",
+    "重打包",
+    "数据引用"
+  ],
+  "root_cause": "数据集来源与许可未在官方页面核验，直接使用二手镜像或遗漏引用义务，导致合规风险",
+  "behavioral_root_cause": "过度信任二手来源，跳过官方核验与引用义务确认",
+  "rec_approach": "以官方 TCIA/机构页面核验版本、许可（如 CC BY 3.0）与 DOI，正式论文写明数据声明与引用条目",
+  "forbid": [
+    "使用来源不明、许可不清的 Kaggle/网盘重打包版本",
+    "不按官方页面要求引用数据集 DOI"
+  ],
+  "principles": [
+    "P-COMPLIANCE-001"
+  ],
+  "prescan_pattern": "(数据集|数据来源).*(Kaggle|百度网盘|镜像|重打包)",
+  "last_updated": "2026-08-28",
+  "status": "formal",
+  "verification_cmd": "访问官方页面核对版本/许可/DOI",
+  "forbid_reason": "来源不明数据存在合规风险",
+  "forbid_consequence": "再发布/论文被质疑",
+  "fallback_approach": "consult knowledge/operations/external-validation.md",
+  "ktype": "error"
+}

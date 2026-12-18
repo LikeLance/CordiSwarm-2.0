@@ -1,0 +1,25 @@
+{
+  "id": "NP019",
+  "title": "引用元数据未核验：页码/DOI/BibTeX 错误",
+  "category": "citation",
+  "severity": "major",
+  "error_signature": [
+    "BibTeX",
+    "DOI",
+    "页码",
+    "CrossRef",
+    "arXiv"
+  ],
+  "root_cause": "参考文献页码/DOI/BibTeX 字段未经 CrossRef/PubMed 核验，页码错误或将 arXiv 编号误作 DOI",
+  "behavioral_root_cause": "引用靠记忆，不做元数据核验",
+  "rec_approach": "用 CrossRef/PubMed/arXiv 核验 DOI、卷期页码与作者，修正 BibTeX 中编号与 DOI 混用，剔除无关文献",
+  "forbid": [
+    "不核验就直接使用记忆中的页码/DOI",
+    "把 arXiv 编号写成 DOI"
+  ],
+  "principles": [],
+  "prescan_pattern": "(@(article|inproceedings)\\{).{0,200}(doi|pages)",
+  "last_updated": "2026-08-27",
+  "status": "formal",
+  "ktype": "error"
+}

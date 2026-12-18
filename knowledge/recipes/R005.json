@@ -1,0 +1,15 @@
+{
+  "id": "R005",
+  "title": "医学影像公开数据集接入清单（官方核验 + 许可 DOI + 溯源下载）",
+  "stage": "data",
+  "topics": [
+    "dataset",
+    "license",
+    "dicom",
+    "compliance",
+    "download"
+  ],
+  "metrics": [],
+  "adapted": true,
+  "source": "本机 Codex 会话 019e1273（LIDC-IDRI 官方下载）与 019f4ffa（可续传下载清单）"
+}

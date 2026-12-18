@@ -1,0 +1,30 @@
+{
+  "id": "NP008",
+  "title": "代理/伪标签数据指标冒充目标域或临床性能",
+  "category": "leakage",
+  "severity": "critical",
+  "error_signature": [
+    "代理",
+    "伪标签",
+    "合成",
+    "冒充"
+  ],
+  "root_cause": "用合成/代理/伪标签数据训练的模型指标被当作目标疾病或临床性能结论，且未标注数据域边界",
+  "behavioral_root_cause": "渴望有结果 -> 用最容易得到的代理指标支撑强结论",
+  "rec_approach": "所有代理/伪标签结果标注数据域与许可边界，仅作工程证据；目标域结论须有真实病例与医生标注",
+  "forbid": [
+    "把代理/伪标签指标写成临床准确率",
+    "无目标域数据时宣称疾病识别性能"
+  ],
+  "principles": [
+    "P-HONESTY-001"
+  ],
+  "prescan_pattern": "(伪标签|代理数据|合成数据).*(性能|临床|泛化)",
+  "last_updated": "2026-08-28",
+  "status": "formal",
+  "verification_cmd": "核对标签来源：人工标注 or 阈值自动生成",
+  "forbid_reason": "代理指标会误导临床结论",
+  "forbid_consequence": "过度宣称 -> 复现失败",
+  "fallback_approach": "consult knowledge/operations/statistics-reporting.md",
+  "ktype": "error"
+}

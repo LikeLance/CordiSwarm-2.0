@@ -1,0 +1,22 @@
+{
+  "id": "DRAFT-012",
+  "title": "作者贡献凭文本推断",
+  "category": "writing",
+  "severity": "major",
+  "error_signature": [
+    "Author Contributions",
+    "作者贡献",
+    "CRediT"
+  ],
+  "root_cause": "作者分工只能由 CRediT/作者确认获得，论文文本无法客观推出个人贡献，易与正文事实不一致",
+  "behavioral_root_cause": "把文本能证明的事实与推断混为一谈",
+  "rec_approach": "按 CRediT 口径逐人撰写（各条少于 25 词），贡献描述须与正文数据/方法一致，交付前由作者确认",
+  "forbid": [
+    "凭作者顺序主观推断分工",
+    "写入与正文不一致的贡献"
+  ],
+  "principles": [],
+  "prescan_pattern": "",
+  "last_updated": "2026-08-27",
+  "status": "draft"
+}

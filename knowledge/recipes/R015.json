@@ -1,0 +1,20 @@
+{
+  "id": "R015",
+  "title": "PyTorch 训练/显存加速配方（AMP + torch.compile + TF32 + 梯度累积 + profiler 先剖析）",
+  "stage": "training",
+  "topics": [
+    "perf",
+    "optimization",
+    "amp",
+    "torch-compile",
+    "tf32",
+    "gradient-checkpoint",
+    "profiler",
+    "memory"
+  ],
+  "metrics": [
+    "throughput"
+  ],
+  "adapted": true,
+  "source": "知识图谱 NP026/NP027/NP028（perf 类，AMP 混合精度 + torch.compile + TF32、显存优化梯度累积、torch.profiler 先剖析后优化）"
+}

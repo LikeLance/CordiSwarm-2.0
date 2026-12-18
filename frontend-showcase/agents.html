@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#080b0d">
+    <title>CordiSwarm · Agent 目录</title>
+    <link rel="stylesheet" href="assets/styles.css">
+    <script>document.documentElement.classList.add('js');</script>
+  </head>
+  <body data-page="agents">
+    <noscript><p class="noscript-note">当前浏览器已禁用 JavaScript：页面内容可正常阅读，导航、筛选与搜索等交互功能不可用。</p></noscript>
+    <aside class="sidebar" data-sidebar></aside>
+    <header class="topbar" data-topbar></header>
+    <main class="main">
+      <section class="page-heading reveal">
+        <div><p class="eyebrow">Agent registry</p><h1>协作成员</h1><p>查看 Agent 的专长、负载和可靠性，并实时控制它们是否参与下一轮调度。</p></div>
+        <div class="heading-actions"><label class="search-field"><span data-icon="search"></span><input type="search" aria-label="搜索 Agent 或能力" placeholder="搜索 Agent 或能力" data-agent-search></label><button class="primary-button" type="button" data-toast="Agent 创建向导已打开"><span data-icon="plus"></span>新增 Agent</button></div>
+      </section>
+      <div class="directory-bar reveal">
+        <div class="filter-group" aria-label="Agent 筛选"><button class="filter-chip is-active" type="button" data-agent-filter="all">全部</button><button class="filter-chip" type="button" data-agent-filter="active">执行中</button><button class="filter-chip" type="button" data-agent-filter="ready">可调度</button><button class="filter-chip" type="button" data-agent-filter="waiting">等待中</button></div>
+        <span data-agent-count role="status" aria-live="polite">6 个 Agent</span>
+      </div>
+      <section class="agent-grid">
+        <article class="panel interactive-panel agent-card reveal" data-agent-card data-state="active">
+          <div class="agent-card-head"><span class="agent-avatar" style="--tone:var(--sky)">EX</span><button class="availability" type="button" aria-label="Explorer-01 调度状态" aria-pressed="true" data-availability></button></div>
+          <h2>Explorer-01</h2><span class="agent-card-role">证据探索者 · 执行中</span><p>检索论文、数据集与基线实现，把分散材料压缩为可验证的研究证据。</p>
+          <div class="tag-row"><span class="tag">Web Search</span><span class="tag">RAG</span><span class="tag">Citation</span></div>
+          <div class="agent-card-stats"><div><strong>92%</strong><small>可靠性</small></div><div><strong>284</strong><small>运行</small></div><div><strong>1.8s</strong><small>响应</small></div></div>
+        </article>
+        <article class="panel interactive-panel agent-card reveal" data-agent-card data-state="active">
+          <div class="agent-card-head"><span class="agent-avatar" style="--tone:var(--mint)">WK</span><button class="availability" type="button" aria-label="Worker-03 调度状态" aria-pressed="true" data-availability></button></div>
+          <h2>Worker-03</h2><span class="agent-card-role">代码执行代理 · 执行中</span><p>依据确认计划实现代码、运行实验和整理产物，保持参数与执行环境可复现。</p>
+          <div class="tag-row"><span class="tag">Python</span><span class="tag">CUDA</span><span class="tag">Testing</span></div>
+          <div class="agent-card-stats"><div><strong>97%</strong><small>可靠性</small></div><div><strong>418</strong><small>运行</small></div><div><strong>0.7s</strong><small>响应</small></div></div>
+        </article>
+        <article class="panel interactive-panel agent-card reveal" data-agent-card data-state="waiting">
+          <div class="agent-card-head"><span class="agent-avatar" style="--tone:var(--amber);--state:var(--amber)">VL</span><button class="availability" type="button" aria-label="Validator-02 调度状态" aria-pressed="true" data-availability></button></div>
+          <h2>Validator-02</h2><span class="agent-card-role">质量验证者 · 等待中</span><p>核对输入输出、复现证据与实验门禁，阻止未经验证的结论进入结果汇合。</p>
+          <div class="tag-row"><span class="tag">Gates</span><span class="tag">Metrics</span><span class="tag">Audit</span></div>
+          <div class="agent-card-stats"><div><strong>99%</strong><small>可靠性</small></div><div><strong>356</strong><small>运行</small></div><div><strong>1.1s</strong><small>响应</small></div></div>
+        </article>
+        <article class="panel interactive-panel agent-card reveal" data-agent-card data-state="active">
+          <div class="agent-card-head"><span class="agent-avatar" style="--tone:var(--rose)">RV</span><button class="availability" type="button" aria-label="Reviewer-01 调度状态" aria-pressed="true" data-availability></button></div>
+          <h2>Reviewer-01</h2><span class="agent-card-role">独立审查专家 · 执行中</span><p>从功能正确性、代码风格、架构、稳健性与构建兼容五个维度独立审查。</p>
+          <div class="tag-row"><span class="tag">Review</span><span class="tag">Architecture</span><span class="tag">Risk</span></div>
+          <div class="agent-card-stats"><div><strong>95%</strong><small>可靠性</small></div><div><strong>129</strong><small>运行</small></div><div><strong>2.2s</strong><small>响应</small></div></div>
+        </article>
+        <article class="panel interactive-panel agent-card reveal" data-agent-card data-state="ready">
+          <div class="agent-card-head"><span class="agent-avatar" style="--tone:var(--violet)">KB</span><button class="availability" type="button" aria-label="Memory-Node 调度状态" aria-pressed="true" data-availability></button></div>
+          <h2>Memory-Node</h2><span class="agent-card-role">知识管家 · 可调度</span><p>把运行经验写回知识图谱，在新任务中召回约束、失败模式与有效配方。</p>
+          <div class="tag-row"><span class="tag">Vector DB</span><span class="tag">Graph</span><span class="tag">Memory</span></div>
+          <div class="agent-card-stats"><div><strong>94%</strong><small>可靠性</small></div><div><strong>622</strong><small>运行</small></div><div><strong>0.4s</strong><small>响应</small></div></div>
+        </article>
+        <article class="panel interactive-panel agent-card reveal" data-agent-card data-state="ready">
+          <div class="agent-card-head"><span class="agent-avatar" style="--tone:var(--mint)">OR</span><button class="availability" type="button" aria-label="Orchestrator 调度状态" aria-pressed="true" data-availability></button></div>
+          <h2>Orchestrator</h2><span class="agent-card-role">蜂群编排器 · 可调度</span><p>分解目标、分配资源、回收结果并推动共识，把每一轮差距转成下一步行动。</p>
+          <div class="tag-row"><span class="tag">Planning</span><span class="tag">A2A</span><span class="tag">Consensus</span></div>
+          <div class="agent-card-stats"><div><strong>98%</strong><small>可靠性</small></div><div><strong>511</strong><small>运行</small></div><div><strong>0.5s</strong><small>响应</small></div></div>
+        </article>
+      </section>
+    </main>
+    <script src="assets/app.js"></script>
+  </body>
+</html>

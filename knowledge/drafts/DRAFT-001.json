@@ -1,0 +1,23 @@
+{
+  "id": "DRAFT-001",
+  "title": "模型名/别名静默回退默认模型",
+  "category": "method",
+  "severity": "major",
+  "error_signature": [
+    "静默回退",
+    "fallback",
+    "别名",
+    "默认模型"
+  ],
+  "root_cause": "模型注册/工厂在名称拼错或架构不匹配时静默加载默认/Tiny 模型，报告却按目标模型记录",
+  "behavioral_root_cause": "追求能跑 -> 用宽松 fallback 掩盖配置错误",
+  "rec_approach": "工厂加 strict_architecture：架构/名称不匹配直接报错；评估元数据写清实际加载模型标识",
+  "forbid": [
+    "模型名不匹配时静默降级",
+    "报告模型与实际加载模型不一致"
+  ],
+  "principles": [],
+  "prescan_pattern": "",
+  "last_updated": "2026-08-27",
+  "status": "draft"
+}

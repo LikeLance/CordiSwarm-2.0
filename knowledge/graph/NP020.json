@@ -1,0 +1,24 @@
+{
+  "id": "NP020",
+  "title": "候选价值公式 C.1：五因子机械打分 + 硬否决排序",
+  "category": "idea",
+  "severity": "major",
+  "error_signature": [],
+  "rec_approach": "为每个创新候选写带五因子的 JSON（缺口真实性/匹配度/可证伪性/目标域新增必要性/成本各 1-5），运行 `python scripts/c1_score.py c1_candidates.json --out .neural-paper/c1_scores.json` 机械计分；公式=缺口真实性×Idea 匹配度×可证伪性×目标域新增必要性÷实现成本（满分 625，仅做候选间排序启发式，不是绝对分数线）。缺口真实性或目标域新增必要性 ≤2 一律硬否决(veto)；五因子分数一律在出结果前写完，结果出后不再改动",
+  "forbid": [
+    "结果出后回填/改动五因子以凑排序",
+    "用总排序掩盖缺口真实性或新增必要性 ≤2 的硬否决候选",
+    "把总分当绝对及格线"
+  ],
+  "principles": [],
+  "verification_cmd": "python scripts/c1_score.py c1_candidates.json --out .neural-paper/c1_scores.json 复排出序结果可复现；再跑 python scripts/check_innovation_brief.py <brief>.md 确认 C1_FACTORS 字段齐全",
+  "rec_command": "python scripts/c1_score.py c1_candidates.json --out .neural-paper/c1_scores.json",
+  "forbid_reason": "结果后改分让打分失去预注册意义",
+  "forbid_consequence": "候选排序失真 -> 立项决策误导",
+  "fallback_approach": "consult innovation-methods.md 候选价值公式校准段落",
+  "fallback_command": "grep 候选价值公式 references/innovation-methods.md",
+  "source_event": "Project_MultiViewBreast（c1_score_domain.py 泛化，2026-08-16）",
+  "last_updated": "2026-08-28",
+  "status": "formal",
+  "ktype": "idea"
+}

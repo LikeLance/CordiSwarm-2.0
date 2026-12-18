@@ -1,0 +1,23 @@
+{
+  "id": "NP026",
+  "ktype": "perf",
+  "title": "训练加速：AMP 混合精度 + torch.compile + TF32",
+  "category": "perf",
+  "severity": "major",
+  "error_signature": [],
+  "rec_approach": "先用 torch.profiler 确认瓶颈在计算而非 I/O，再做三步加速并逐层在验证集验证指标不降：①AMP 混合精度用 torch.autocast(device_type=\"cuda\", dtype=torch.float16) 包住前向与损失，配 torch.amp.GradScaler(enabled=True) 使反向梯度与优化器保持 fp32（只在计算 fp16）；②torch.compile 用 model.compile(mode=\"reduce-overhead\", dynamic=True)，需 torch>=2.0，并设 torch.backends.cudnn.benchmark=True 以自动选最优卷积核；③TF32 用 torch.backends.cuda.matmul.allow_tf32=True 与 torch.backends.cudnn.allow_tf32=True，对矩阵乘/卷积提速明显且精度损失小。每步在验证集复跑核对主指标（AUC/ACC）与不加速基线一致，再用 torch.profiler 量化 samples/s 加速比，把环境与加速比写入论文实验节。",
+  "forbid": [
+    "整网强制 fp16 而不配 GradScaler（梯度上溢/下溢导致训练发散）",
+    "沿用已废弃的 APEX O1/O2 而非原生 torch.amp",
+    "开启 TF32 后再叠 fp16 双重降精度、悄无声息牺牲准确率"
+  ],
+  "principles": [
+    "P-PROCESS-001"
+  ],
+  "last_updated": "2026-08-28",
+  "status": "formal",
+  "verification_cmd": "核对训练脚本含 autocast+GradScaler 与 allow_tf32 开关；复跑验证集并对比加速前后主指标一致",
+  "rec_command": "np_run.py knowledge engine \"训练太慢怎么用 AMP 与 torch.compile 加速\"",
+  "fallback_approach": "consult pitfall-catalog",
+  "fallback_command": "grep 加速 references/pitfall-catalog.md"
+}

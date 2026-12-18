@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#080b0d">
+    <meta name="description" content="CordiSwarm 多智能体协作控制台演示">
+    <title>CordiSwarm · 系统总览</title>
+    <link rel="stylesheet" href="assets/styles.css">
+    <script>document.documentElement.classList.add('js');</script>
+  </head>
+  <body data-page="overview">
+    <noscript><p class="noscript-note">当前浏览器已禁用 JavaScript：页面内容可正常阅读，导航、筛选与搜索等交互功能不可用。</p></noscript>
+    <aside class="sidebar" data-sidebar></aside>
+    <header class="topbar" data-topbar></header>
+
+    <main class="main">
+      <section class="page-heading reveal">
+        <div>
+          <p class="eyebrow">Live orchestration</p>
+          <h1>群体智能，正在协同。</h1>
+          <p>观察 Agent 的任务分解、证据流转与验证门禁，在一个连续视图中把复杂研究保持在轨道上。</p>
+        </div>
+        <div class="heading-actions">
+          <a class="secondary-button" href="activity.html"><span data-icon="activity"></span>查看记录</a>
+          <a class="primary-button" href="workspace.html"><span data-icon="plus"></span>创建任务</a>
+        </div>
+      </section>
+
+      <section class="metric-grid" aria-label="运行指标">
+        <article class="panel interactive-panel metric-card reveal">
+          <div class="metric-top"><span>活跃 Agent</span><span class="metric-icon" style="--tone:var(--mint)"><span data-icon="agents"></span></span></div>
+          <div class="metric-value"><strong data-counter="12">0</strong><span class="trend">+3 TODAY</span></div>
+          <div class="metric-foot"><span>8 个正在执行</span><span class="mini-bars" style="--tone:var(--mint)"><i style="--h:5px"></i><i style="--h:8px;--o:.6"></i><i style="--h:6px"></i><i style="--h:11px;--o:.8"></i><i style="--h:9px"></i></span></div>
+        </article>
+        <article class="panel interactive-panel metric-card reveal">
+          <div class="metric-top"><span>并行任务</span><span class="metric-icon" style="--tone:var(--sky)"><span data-icon="layers"></span></span></div>
+          <div class="metric-value"><strong data-counter="34">0</strong><span class="trend">82% LOAD</span></div>
+          <div class="metric-foot"><span>队列中还有 6 项</span><span class="mini-bars" style="--tone:var(--sky)"><i style="--h:4px"></i><i style="--h:7px"></i><i style="--h:12px;--o:.8"></i><i style="--h:9px"></i><i style="--h:11px"></i></span></div>
+        </article>
+        <article class="panel interactive-panel metric-card reveal">
+          <div class="metric-top"><span>成功门禁</span><span class="metric-icon" style="--tone:var(--amber)"><span data-icon="gauge"></span></span></div>
+          <div class="metric-value"><strong data-counter="96.4" data-decimals="1" data-suffix="%">0</strong><span class="trend">+1.8%</span></div>
+          <div class="metric-foot"><span>过去 7 天</span><span class="mini-bars" style="--tone:var(--amber)"><i style="--h:6px"></i><i style="--h:7px"></i><i style="--h:8px"></i><i style="--h:10px"></i><i style="--h:12px;--o:.9"></i></span></div>
+        </article>
+        <article class="panel interactive-panel metric-card reveal">
+          <div class="metric-top"><span>平均运行时</span><span class="metric-icon" style="--tone:var(--rose)"><span data-icon="clock"></span></span></div>
+          <div class="metric-value"><strong data-counter="8.7" data-decimals="1" data-suffix="m">0</strong><span class="trend">-12%</span></div>
+          <div class="metric-foot"><span>较上周更快</span><span class="mini-bars" style="--tone:var(--rose)"><i style="--h:12px"></i><i style="--h:10px"></i><i style="--h:9px"></i><i style="--h:7px"></i><i style="--h:5px;--o:.8"></i></span></div>
+        </article>
+      </section>
+
+      <section class="overview-grid">
+        <article class="panel interactive-panel network-panel reveal">
+          <header class="panel-header">
+            <div class="panel-heading"><h2>实时协作拓扑</h2><p>节点与消息链路 · 点击节点查看状态</p></div>
+            <span class="status-pill mint">同步中</span>
+          </header>
+          <div class="network-stage">
+            <canvas data-network role="img" tabindex="0" aria-label="Agent 协作拓扑动画，使用方向键选择节点，按 Enter 查看状态"></canvas>
+            <div class="network-legend"><span><i style="--tone:var(--mint)"></i>执行中</span><span><i style="--tone:var(--sky)"></i>探索</span><span><i style="--tone:var(--amber)"></i>等待</span></div>
+          </div>
+          <div class="network-stats">
+            <div><small>Messages / min</small><strong>1,284</strong></div>
+            <div><small>Consensus</small><strong>94.2%</strong></div>
+            <div><small>Last sync</small><strong>12 sec ago</strong></div>
+          </div>
+        </article>
+
+        <aside class="panel interactive-panel reveal">
+          <header class="panel-header">
+            <div class="panel-heading"><h2>协作成员</h2><p>当前调度池</p></div>
+            <a class="ghost-button" href="agents.html">查看全部<span data-icon="arrow"></span></a>
+          </header>
+          <div class="agent-list">
+            <div class="agent-row"><span class="agent-avatar" style="--tone:var(--sky)">EX</span><span class="agent-copy"><strong>Explorer-01</strong><span>正在检索跨域证据</span></span><span class="agent-stat"><strong>92%</strong><small>confidence</small></span></div>
+            <div class="agent-row"><span class="agent-avatar" style="--tone:var(--mint)">WK</span><span class="agent-copy"><strong>Worker-03</strong><span>训练变化检测模型</span></span><span class="agent-stat"><strong>76%</strong><small>progress</small></span></div>
+            <div class="agent-row"><span class="agent-avatar" style="--tone:var(--amber);--state:var(--amber)">VL</span><span class="agent-copy"><strong>Validator-02</strong><span>等待实验产物</span></span><span class="agent-stat"><strong>04</strong><small>gates</small></span></div>
+            <div class="agent-row"><span class="agent-avatar" style="--tone:var(--rose)">RV</span><span class="agent-copy"><strong>Reviewer-01</strong><span>独立审查方法设计</span></span><span class="agent-stat"><strong>18m</strong><small>elapsed</small></span></div>
+            <div class="agent-row"><span class="agent-avatar" style="--tone:var(--violet)">KB</span><span class="agent-copy"><strong>Memory-Node</strong><span>沉淀本轮经验</span></span><span class="agent-stat"><strong>38</strong><small>entries</small></span></div>
+          </div>
+        </aside>
+      </section>
+
+      <section class="bottom-grid">
+        <article class="panel interactive-panel reveal">
+          <header class="panel-header">
+            <div class="panel-heading"><h2>正在运行</h2><p>按最近活跃排序</p></div>
+            <a class="ghost-button" href="workspace.html">打开工作台<span data-icon="arrow"></span></a>
+          </header>
+          <div class="task-list">
+            <div class="task-row"><span class="task-name"><strong>多时相卫星影像变化检测</strong><small>team_satellite_change_024</small></span><span><span class="progress-track"><span style="width:76%"></span></span><span class="progress-meta"><span>训练与消融</span><strong>76%</strong></span></span><span class="status-pill mint">运行中</span><button class="icon-button" type="button" aria-label="更多操作" data-toast="任务操作菜单已打开"><span data-icon="more"></span></button></div>
+            <div class="task-row"><span class="task-name"><strong>医学影像二分类统计报告</strong><small>team_medical_eval_011</small></span><span><span class="progress-track"><span style="width:100%"></span></span><span class="progress-meta"><span>归档</span><strong>100%</strong></span></span><span class="status-pill sky">已收敛</span><button class="icon-button" type="button" aria-label="更多操作" data-toast="任务操作菜单已打开"><span data-icon="more"></span></button></div>
+            <div class="task-row"><span class="task-name"><strong>低照度增强基线复现实验</strong><small>team_lowlight_repro_008</small></span><span><span class="progress-track"><span style="width:43%"></span></span><span class="progress-meta"><span>数据校验</span><strong>43%</strong></span></span><span class="status-pill amber">待确认</span><button class="icon-button" type="button" aria-label="更多操作" data-toast="任务操作菜单已打开"><span data-icon="more"></span></button></div>
+          </div>
+        </article>
+
+        <aside class="panel interactive-panel reveal">
+          <header class="panel-header"><div class="panel-heading"><h2>最近事件</h2><p>过去 20 分钟</p></div><a class="ghost-button" href="activity.html">时间线</a></header>
+          <div class="activity-list">
+            <div class="activity-item"><span class="activity-icon" style="--tone:var(--mint)"><span data-icon="check"></span></span><span class="activity-copy"><p><strong>Validator-02</strong> 通过完整性门禁</p><small>卫星变化检测 · Stage 4</small></span><time class="activity-time">NOW</time></div>
+            <div class="activity-item"><span class="activity-icon" style="--tone:var(--sky)"><span data-icon="file"></span></span><span class="activity-copy"><p><strong>Worker-03</strong> 生成训练报告</p><small>artifacts/train-report.json</small></span><time class="activity-time">6m</time></div>
+            <div class="activity-item"><span class="activity-icon" style="--tone:var(--amber)"><span data-icon="alert"></span></span><span class="activity-copy"><p><strong>Orchestrator</strong> 调整资源队列</p><small>GPU 1 → Worker-03</small></span><time class="activity-time">14m</time></div>
+          </div>
+          <div class="contributors">
+            <div class="contributor-stack"><span class="contributor">RS</span><span class="contributor" style="--tone:var(--sky)">MB</span><span class="contributor" style="--tone:var(--amber)">LB</span></div>
+            <div class="contributor-copy"><strong>Researcher</strong><span>Front-end contributor · active now</span></div>
+          </div>
+        </aside>
+      </section>
+    </main>
+    <script src="assets/app.js"></script>
+  </body>
+</html>

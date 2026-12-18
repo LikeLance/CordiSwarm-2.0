@@ -1,2 +1,96 @@
-# CordiSwarm-2.0
-将 CordiSwarm 升级为支持多任务并行、实时蜂群可视化、智能调度和科研成果管理的工作台，同时改善日常对话体验。前端得到了极大提升。
+# CordiSwarm 2.0 科研蜂群工作台
+
+在主会话中讨论问题、批准计划、控制任务。右栏可以同时观察另一个会话的执行进度、成员分工、任务依赖、通信和实验结果。
+
+[Windows 启动入口](./start.bat) · [验收记录](./docs/acceptance/README.md) · [实验对比样例](./docs/acceptance/lookup.md) · [验收文件](./docs/acceptance/)
+
+![CordiSwarm 工作台](./docs/acceptance/01-home.png)
+
+[并行任务与排队](./docs/acceptance/10-parallel.png) · [蜂群协作全图](./docs/acceptance/09-network.png) · [窄屏监控](./docs/acceptance/08-drawer.png)
+
+## 在 Windows 上开始
+
+1. 推荐 Node.js 24 LTS，已在 Windows、Node.js 24.16 环境验证。双击 [start.bat](./start.bat)。首次使用会检查 Runtime 和 Web 依赖，缺失时用 npm 安装。缺少 Web 构建时会自动构建。下载依赖需要联网。
+2. 启动器在服务就绪后打开 [本机工作台](http://127.0.0.1:8123)。保持终端运行，按 Ctrl+C 关闭服务。
+3. 打开「设置 → 供应商」。首次使用时请检查当前模型的密钥配置。可选择「DeepSeek 官方」并点击「设为当前供应商」，或添加其他兼容服务。使用自己的 API 密钥，也可在启动前配置对应的环境变量。使用远程模型会将请求发送给相应供应商，费用取决于该服务。启动器不会自动切换模型或安装 Ollama。
+4. 选择「日常」开始对话。选择「科研」可描述研究问题、数据、模型或基线、评价方法和期望产物。涉及 Python、GPU、LaTeX 的任务需要按具体计划准备相应环境与资源。
+5. 审阅实验命令和资源路径后批准计划。已批准的任务会继续执行。可随时在主会话暂停、继续或终止。
+
+未配置模型时仍可打开界面、查看已有记录和导出可用结果。底部“运行时已连接”表示浏览器可以访问本机 Runtime，模型状态请在供应商设置中确认。
+
+### 常用操作
+
+| 需求 | 操作 |
+| --- | --- |
+| 查找会话和功能 | 按 Ctrl+K，输入标题、消息内容或功能名，用方向键和回车选择 |
+| 置顶、收藏、监控 | 在会话行打开「…」。左栏支持按收藏、最近访问和状态筛选 |
+| 跨会话工作 | 右栏选择独立会话或「跟随主会话」。右栏只读，点击「切换到主会话」后可操作 |
+| 查看蜂群 | 在「协作网络」选择成员或任务节点查看分工、依赖、进度和通信。点击「展开网络」查看全图 |
+| 处理通知 | 顶部铃铛汇集审批、待回答、阻塞、失败和实验完成。点击条目打开所属会话 |
+| 继续输入 | 草稿和附件路径按会话保存。模型响应期间可追加消息，已提交内容进入原会话的服务端队列 |
+| 调整界面 | 拖动两侧分隔线改变宽度。窄屏改用抽屉。「设置 → 外观」可选深色、浅色和跟随系统 |
+| 核对结果 | 打开「实验结果」，点击数值、日志或代码查看原始证据，点击 CSV 或 Markdown 下载 |
+
+## 调度和恢复
+
+- 每个 Runtime 默认最多推进两个获批运行，其他运行按到达顺序等待。计划内按依赖执行。实际进程数还受主机 `maxConcurrentJobs` 限制。等待主机资源不会消耗重试次数。
+- 对识别为临时故障的实验，首次失败后最多自动重试两次。缺少资源、命令确定性失败、需要审批或研究方向变化时等待人工处理。
+- 重启时检查作业身份，跳过已有成功指标的实验。进行中的实验可能从头重新执行。要恢复训练内部的迭代位置，实验脚本自身需要支持检查点。进程身份无法确认时先核对作业和日志。
+- 暂停和终止优先于自动推进。手动停止后重启不会自动继续。改变方向的旧计划不能通过「继续」绕过新审批。
+
+## 实验输出契约
+
+每个实验在独立运行目录执行。脚本应将指标 JSON 写入环境变量 `CORDISWARM_METRICS_FILE` 指定的文件。兼容旧版目录中的 `metrics.json`。推荐同时写入划分和单位。
+
+```json
+{
+  "latency_ms": 2.5,
+  "hits": 1600,
+  "$meta": {
+    "split": "test",
+    "units": { "latency_ms": "ms", "hits": "次" }
+  }
+}
+```
+
+数值为格式示例。数据集来自计划的 `datasetRef`。旧脚本未提供划分时沿用评估器默认值 `test`。无量纲指标请明确写入单位 `1`。仅当实验成功，且名称、数据集、划分、单位一致时，显示当前值减基线值的差。多个基线中选取计划内首个匹配项。缺测、单位未知或不可比时显示“—”。负差值的含义取决于指标方向。
+
+[实际检索脚本](./docs/acceptance/evidence/lookup.mjs) · [原始指标和日志](./docs/acceptance/evidence/) · [CSV 样例](./docs/acceptance/lookup.csv)
+
+## 数据与接口
+
+- [项目配置](./.cordiswarm/settings.yaml) 定义工作目录与模型预设。默认数据在 `runtime/store/`，包括会话、运行、作业、日志及工作区。复制或备份前先停止服务。
+- `web-ui` 的增量保存覆盖对应字段，主题、左右栏、会话、草稿与插件面板共用同一入口。离线修改暂存在当前页面，重连后补写。离线时请勿刷新或关闭页面。
+- `runtime/store/executions/<运行编号>.json` 按运行记录实验进度、资源映射、作业引用和失败次数。界面读取实际数据。[验收示例](./docs/acceptance/) 与运行时存储分开保存。
+- 接口统一使用 `POST /rpc`，请求形如 `{"method":"agent.session.activity","params":{}}`。
+
+| 方法 | 主要参数与结果 |
+| --- | --- |
+| `agent.session.activity` | 无需参数。返回批量会话状态、待处理类型、实时进度、子代理活动与排队位置 |
+| `agent.session.list` | 支持工作区、关键词、偏移和条数。摘要包含运行与交互状态 |
+| `swarm.run.results` | 传入 `runId` 和所属 `sessionId`，返回各实验的状态、尝试与失败次数、指标、日志和产物引用 |
+| `swarm.artifact.read` | 传入 `sessionId` 和 `artifactId`，核对原始内容 |
+
+## 启动检查和开发
+
+在本项目根目录用 PowerShell 7 运行。若端口被占用，可先设置 `$env:RUNTIME_PORT = '8124'`。不需要自动打开浏览器时设置 `$env:CORDISWARM_NO_BROWSER = '1'`。
+
+```powershell
+.\start.bat --check
+node scripts/verify-restart.mjs
+```
+
+开发构建和测试使用隔离目录。修改 Web 源码后需要重新构建。运行 Playwright 前，本机需有 Chromium，可在 web 目录通过 `npx playwright install chromium` 安装。
+
+```powershell
+$env:SWARM_STORE_DIR = Join-Path $env:TEMP ('cordi-test-' + [guid]::NewGuid())
+npm --prefix runtime run build
+npm --prefix runtime test -- --maxWorkers=4 --minWorkers=1 --testTimeout=150000
+npm --prefix web run build
+npm --prefix web test -- --maxWorkers=4 --minWorkers=1
+node web/scripts/verify-v2.mjs
+node web/scripts/verify-parallel.mjs
+Remove-Item Env:SWARM_STORE_DIR
+```
+
+浏览器验收会在本机 `output/` 目录中生成截图和示例导出。可选执行 [check-model.mjs](./scripts/check-model.mjs) 进行独立模型连通测试。它使用临时配置，检测到有效的官方预设和密钥后会发出一条固定短请求。

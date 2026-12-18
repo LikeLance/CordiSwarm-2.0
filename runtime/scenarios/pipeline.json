@@ -1,0 +1,26 @@
+{
+  "scenario": "pipeline",
+  "template": {
+    "taskCount": 42,
+    "nodeCount": 8,
+    "layers": 6,
+    "resources": ["cpu", "gpu", "io", "memory"],
+    "costMin": 2,
+    "costMax": 12,
+    "speedMin": 1,
+    "speedMax": 3,
+    "capabilityCount": 3
+  },
+  "seeds": [
+    20260901,
+    20260902,
+    20260903,
+    20260904,
+    20260905,
+    20260906,
+    20260907,
+    20260908,
+    20260909,
+    20260910
+  ]
+}

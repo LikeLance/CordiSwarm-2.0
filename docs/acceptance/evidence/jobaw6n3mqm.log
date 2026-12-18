@@ -1,0 +1,5 @@
+[2026-12-18T02:10:12.253Z] [identity] jobaw6n3mqm-mxscp7z1-gvxv
+[2026-12-18T02:10:12.253Z] [start] node lookup.mjs
+[2026-12-18T02:10:12.263Z] [identity] jobaw6n3mqm-mxscp7z1-gvxv pid=96884
+[2026-12-18T02:10:12.330Z] [stdout] index queries 2000 hits 1600 ms 0.12199999999999989
+[2026-12-18T02:10:12.337Z] [exit] code=0 signal=null

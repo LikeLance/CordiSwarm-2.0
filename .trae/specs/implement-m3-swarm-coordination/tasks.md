@@ -1,0 +1,56 @@
+# Tasks
+
+- [x] Task 1: L3 类型契约 + store 持久化 + config 扩展
+  - [x] SubTask 1.1: 扩展 `src/config.ts`：新增 `storeDir`/`deepseekApiKey`/`deepseekBaseUrl`/`validationRoundMax`/`experimentSamples`/`bootstrapIterations`（env：SWARM_STORE_DIR/DEEPSEEK_API_KEY/DEEPSEEK_BASE_URL/VALIDATION_ROUND_MAX/EXPERIMENT_SAMPLES/BOOTSTRAP_ITERATIONS，默认值见 spec）
+  - [x] SubTask 1.2: 实现 `src/swarm/types.ts`：Role/TaskStatus/Task/Attempt/Team/Outcome/Decision/BrainInput/BlackboardSnapshot/ExperimentMetrics/GateResult/TeamRunSummary/Digest
+  - [x] SubTask 1.3: 实现 `src/swarm/store.ts`：`SwarmStore`（构造函数注入 storeDir）——`appendEvent`/`appendOutcome`（追加 JSONL）、`saveTeams`/`saveTasks`/`saveAttempts`（原子写：tmp+replace）、`readTeams`/`readTasks`/`readAttempts`、`readDigest`/`writeDigest`/`readLessons`/`appendLesson`、`experimentDir(id)`；默认 storeDir = `<repoRoot>/runtime/store`，目录惰性创建
+  - [x] SubTask 1.4: 冒烟：SWARM_STORE_DIR 指向临时目录写入/读出一致；tsc 0 错误
+- [x] Task 2: 合成微型实验 + experiment-runner 插件
+  - [x] SubTask 2.1: 实现 `src/swarm/synthetic-experiment.ts`：mulberry32 PRNG（seed=hash(experimentId)）；生成 N 样本 pred/true；`aggregateMetrics`（AUC via Mann-Whitney U、Accuracy、F1）；`bootstrapCi`（1000 次重采样 AUC 95% CI）；`calibrationGates`（可注入阈值，默认 AUC≥0.70 且下界≥0.60 → pass）；`runExperiment` 写 predictions.csv + metrics.json
+  - [x] SubTask 2.2: 实现 `src/plugins/experiment-runner.ts`：服务 "experiment.runner"，方法 `run {experimentId, seed?, samples?}` → {metrics,gates,predictions}（name="experiment-runner"）
+  - [x] SubTask 2.3: 冒烟：同 seed 两次运行指标一致；tsc 0 错误
+- [x] Task 3: 角色大脑 `src/swarm/brain.ts`
+  - [x] SubTask 3.1: `Brain` 接口（kind/decide）+ `DeterministicBrain`（explorer→advance、worker→submit、validator→score/approve/revise 模板）
+  - [x] SubTask 3.2: `LLMBrain`（构造注入 client/fallbackBrain；未注入时内部用原生 fetch + deepseek chat completions，模型 deepseek-chat，system prompt 要求严格 JSON Decision；解析失败/调用失败/无 key → 降级 fallbackBrain）
+  - [x] SubTask 3.3: 冒烟：无 key 降级返回 deterministic 决策；mock client 成功路径；tsc 0 错误
+- [x] Task 4: 任务状态机 + coeffect 调度
+  - [x] SubTask 4.1: 实现 `src/swarm/state-machine.ts`：`transition(task, event)` 合法/非法表 + `applyDecision(task, decision, limits)`（含 validationRound/极限、SCORE 门阈值）
+  - [x] SubTask 4.2: 实现 `src/swarm/scheduler.ts`：`SwarmScheduler`（注入 kernel ctx + store）——`register(handler)` 订阅 `swarm:*` 事件、`publish(event, data)` emit 并 appendEvent、dispatch 流程内驱动下游（experiment_done → validator 回调）
+  - [x] SubTask 4.3: 冒烟：状态机合法流转/非法抛错/轮次上限；事件链触发；tsc 0 错误
+- [x] Task 5: 黑板 + 进化记忆
+  - [x] SubTask 5.1: 实现 `src/swarm/blackboard.ts`：`gather(cfg, store, registry) → BlackboardSnapshot`（知识侧读 kb 能力/文件计数 + 状态侧 tasks/attempts/recentEvents）
+  - [x] SubTask 5.2: 实现 `src/swarm/evolution.ts`：`recordOutcome`、`digest()`（按 goal 去重+时间衰减：7 天内 1.0、之后指数衰减）、`lessons()`（invalidated/partial 沉淀 lessons.md）、`readAll()` 汇总
+  - [x] SubTask 5.3: 冒烟：outcome→digest→lessons 幂等；tsc 0 错误
+- [x] Task 6: 团队调度 + coordinator 门面
+  - [x] SubTask 6.1: 实现 `src/swarm/team.ts`：`createTeam(store, goal, opts)`（3 角色 + 任务落库）；`buildTasks`/`converge` 辅助
+  - [x] SubTask 6.2: 实现 `src/swarm/coordinator.ts`：`SwarmCoordinator`（注入 cfg/store/kernel.ctx/registry/brain/evolution）——`createTeam`、`dispatch`（动态挂载/卸载能力：explorer→kb-engine、worker→experiment-runner、validator→checkers；三角色流转；recordOutcome→digest→lessons；返回 TeamRunSummary）、`status`、`blackboard`、`evolution`、`capabilities`
+  - [x] SubTask 6.3: 冒烟：dispatch 完整闭环（verdict=approved，产物+进化记忆生成）；tsc 0 错误
+- [x] Task 7: server 扩展（swarm.* RPC + e2e 入口）
+  - [x] SubTask 7.1: `src/server.ts` 集成 SwarmCoordinator（单例，复用注册的 registry 与 kernel ctx），route() 新增 `swarm.create_team/dispatch/status/blackboard/evolution/capabilities` 分支
+  - [x] SubTask 7.2: 新增 e2e 直运行：`node src/server.ts e2e`（npm run e2e）：createTeam → dispatch → 打印任务结果/verdict/metrics/gates/digest/lessons → verdict=approved 退出 0、invalidated 退出 1
+  - [x] SubTask 7.3: package.json 增加 script `"e2e": "node src/server.ts e2e"`；冒烟 RPC 调用；tsc 0 错误
+- [x] Task 8: vitest 测试（8 个文件）
+  - [x] SubTask 8.1: `store.test.ts`：临时 storeDir 的 JSONL 追加/原子写/读回一致、实验目录
+  - [x] SubTask 8.2: `synthetic-experiment.test.ts`：同 seed 可复现、指标区间与 ci95 合理、门禁 pass/fail 两路
+  - [x] SubTask 8.3: `brain.test.ts`：deterministic 三角色决策、LLM 降级（无 key/失败/非法 JSON）、成功解析
+  - [x] SubTask 8.4: `state-machine.test.ts`：合法流转链、非法抛错（idle→approve、approved→reassign）、轮次上限→invalidated
+  - [x] SubTask 8.5: `scheduler.test.ts`：事件订阅/发布、experiment_done 触发 validator 回调、events.jsonl 落盘
+  - [x] SubTask 8.6: `evolution.test.ts`：outcomes→digest（去重+衰减）→lessons 幂等
+  - [x] SubTask 8.7: `team.test.ts`：createTeam 生成 3 角色任务；dispatch 端到端 approved，TeamRunSummary 齐全
+  - [x] SubTask 8.8: `server-swarm.test.ts`：随机端口起 server，swarm.create_team→dispatch→status ok；close 后端口释放
+- [x] Task 9: M3 验收
+  - [x] SubTask 9.1: `npm run e2e` 输出 APPROVE（verdict=approved）+ metrics/gates + digest/lessons，exit 0
+  - [x] SubTask 9.2: `npm test` 全绿（17 文件 86 用例：M2 9 文件 38 ＋ M3 8 文件 48，无回归）
+  - [x] SubTask 9.3: `npx tsc --noEmit` 0 错误；`git diff --check` 无输出；`npm run build` dist 22 文件
+  - [x] SubTask 9.4: `git status` 确认 M3 仅新增 runtime/src/swarm、plugins/experiment-runner、tests 与 .trae/specs；knowledge/graph 下 5 个已跟踪文件的未提交修改经核实为上一轮「双转义修复」遗留工作区改动（NP001/002/004/005 + pre-scan-rules.json，`knowledge validate` 仍 PASS），非 M3 引入
+
+# Task Dependencies
+
+- [Task 2] depends on [Task 1]
+- [Task 3] depends on [Task 1]（brain 独立，可并行）
+- [Task 4] depends on [Task 1]（state-machine）与 [Task 1] kernel ctx（scheduler，kernel 已存在）
+- [Task 5] depends on [Task 1]
+- [Task 6] depends on [Task 2, Task 3, Task 4, Task 5]
+- [Task 7] depends on [Task 6]
+- [Task 8] depends on [Task 1-6]（各测试对应各自 Task）
+- [Task 9] depends on [Task 8]

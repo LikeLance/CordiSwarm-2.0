@@ -1,0 +1,22 @@
+{
+  "id": "R003",
+  "title": "医学影像二分类统一评测协议（病例级五折 + bootstrap CI + DeLong 配对 + 冻结外部集）",
+  "stage": "validation",
+  "topics": [
+    "medical",
+    "imaging",
+    "bootstrap",
+    "paired",
+    "external",
+    "classification"
+  ],
+  "metrics": [
+    "auc",
+    "accuracy",
+    "sensitivity",
+    "specificity",
+    "f1"
+  ],
+  "adapted": true,
+  "source": "BUCAD/LesioNeXt（本机 Codex 会话 019fd762）"
+}

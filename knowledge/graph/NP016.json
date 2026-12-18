@@ -1,0 +1,26 @@
+{
+  "id": "NP016",
+  "title": "配置漂移/checkpoint 未锁配置导致复用与续跑不可复现",
+  "category": "process",
+  "severity": "major",
+  "error_signature": [
+    "配置漂移",
+    "配置哈希",
+    "复用旧结果",
+    "resume",
+    "快照",
+    "SHA"
+  ],
+  "root_cause": "启动配置在训练后被修改，或结果复用只查产物存在未绑配置哈希，续跑混入配置漂移",
+  "behavioral_root_cause": "追求进度 -> 依赖'存在即有效'的复用",
+  "rec_approach": "训练/评估以 checkpoint 内嵌完整配置为准；保存不可变配置快照与 SHA-256；续跑严格校验配置哈希",
+  "forbid": [
+    "用被覆盖的启动配置解释历史结果",
+    "续跑时静默接受配置漂移"
+  ],
+  "principles": [],
+  "prescan_pattern": "(config|配置).*(hash|哈希|snapshot|快照|reuse|复用|resume)",
+  "last_updated": "2026-08-27",
+  "status": "formal",
+  "ktype": "error"
+}

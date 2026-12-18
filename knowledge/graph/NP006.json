@@ -1,0 +1,24 @@
+{
+  "id": "NP006",
+  "title": "对比实验主表膨胀：集成混为单模型、消融版本混排",
+  "category": "method",
+  "severity": "major",
+  "error_signature": [
+    "主表.*(过多",
+    "膨胀)",
+    "集成.*单模型",
+    "消融.*主表"
+  ],
+  "root_cause": "把所有跑过的模型都塞进主表，把集成/消融变体当公平基线，稀释方法重点",
+  "behavioral_root_cause": "想展示工作量 -> 模型越多越好 -> 主表失去判别力",
+  "rec_approach": "主表限 4 分类+2 分割基线（经典/医学 CNN/Transformer/同族最强）；旧集成作为工程上限单列，消融变体归附表/附录；统一划分/规则/阈值",
+  "forbid": [
+    "把旧集成当单模型公平基线",
+    "把消融变体与主模型混排"
+  ],
+  "principles": [],
+  "prescan_pattern": "(集成|ensemble|消融|ablation)",
+  "last_updated": "2026-08-27",
+  "status": "formal",
+  "ktype": "error"
+}

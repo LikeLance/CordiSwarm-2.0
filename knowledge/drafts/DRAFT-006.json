@@ -1,0 +1,24 @@
+{
+  "id": "DRAFT-006",
+  "title": "学习路由/专家在外部集分布塌缩",
+  "category": "method",
+  "severity": "major",
+  "error_signature": [
+    "router",
+    "路由",
+    "专家",
+    "塌缩",
+    "负载"
+  ],
+  "root_cause": "MoE/router 在外部域过度选择单一专家或分支，特定类别误报激增，内部指标却正常",
+  "behavioral_root_cause": "只看内部路由分布，默认外部也均衡",
+  "rec_approach": "检查外部专家权重分布/负载；用推理期消融（固定等权专家）归因错误来源；加 load-balance 并在外部验证生效",
+  "forbid": [
+    "只报内部路由正常就忽略外部塌缩",
+    "把加了 load-balance 当作已防塌缩而不做外部检查"
+  ],
+  "principles": [],
+  "prescan_pattern": "",
+  "last_updated": "2026-08-27",
+  "status": "draft"
+}

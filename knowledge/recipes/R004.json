@@ -1,0 +1,17 @@
+{
+  "id": "R004",
+  "title": "Response to Reviewer 样本量与防泄漏论证模板（病例级五折 + 外部集冻结句式）",
+  "stage": "writing",
+  "topics": [
+    "reviewer",
+    "response",
+    "sample-size",
+    "leakage",
+    "external"
+  ],
+  "metrics": [
+    "auc"
+  ],
+  "adapted": true,
+  "source": "本机 Codex 会话 019f8f6d（BUS 二分类样本量方法学回复）"
+}

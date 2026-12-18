@@ -1,0 +1,20 @@
+{
+  "id": "DRAFT-015",
+  "ktype": "error",
+  "title": "引擎未命中：SAP 制造执行系统(GM)文档化流程 步骤",
+  "category": "other",
+  "severity": "minor",
+  "error_signature": [
+    "制造执行系统"
+  ],
+  "root_cause": "",
+  "behavioral_root_cause": "",
+  "rec_approach": "",
+  "forbid": [],
+  "principles": [],
+  "prescan_pattern": "",
+  "source_event": "engine 未命中（2026-09-13）: SAP 制造执行系统(GM)文档化流程 步骤",
+  "stage_context": [],
+  "last_updated": "2026-09-13",
+  "status": "draft"
+}

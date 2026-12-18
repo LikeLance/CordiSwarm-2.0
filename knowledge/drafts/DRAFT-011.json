@@ -1,0 +1,25 @@
+{
+  "id": "DRAFT-011",
+  "title": "新颖性/首创声明未经近邻检索",
+  "category": "citation",
+  "severity": "major",
+  "error_signature": [
+    "首个",
+    "首创",
+    "第一",
+    "first",
+    "novel",
+    "未发现"
+  ],
+  "root_cause": "未做投稿前近邻检索与名称查重即宣称首个/首创，宽泛概念已被近邻工作覆盖",
+  "behavioral_root_cause": "用宽泛概念蹭热点，不做精确检索",
+  "rec_approach": "投稿前重查 IEEE Xplore/Scopus/arXiv/Early Access，用 to the best of our knowledge 限定精确创新组合，完成模型名/商标查重",
+  "forbid": [
+    "写首个XX/首个基础模型等宽泛表述",
+    "不补查近邻就下首创结论"
+  ],
+  "principles": [],
+  "prescan_pattern": "",
+  "last_updated": "2026-08-27",
+  "status": "draft"
+}

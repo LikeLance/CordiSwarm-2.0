@@ -1,0 +1,20 @@
+{
+  "id": "DRAFT-013",
+  "ktype": "error",
+  "title": "引擎未命中：论文摘要怎么写",
+  "category": "other",
+  "severity": "minor",
+  "error_signature": [
+    "论文摘要怎么"
+  ],
+  "root_cause": "",
+  "behavioral_root_cause": "",
+  "rec_approach": "",
+  "forbid": [],
+  "principles": [],
+  "prescan_pattern": "",
+  "source_event": "engine 未命中（2026-08-28）: 论文摘要怎么写",
+  "stage_context": [],
+  "last_updated": "2026-08-28",
+  "status": "draft"
+}

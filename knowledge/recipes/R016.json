@@ -1,0 +1,16 @@
+{
+  "id": "R016",
+  "title": "写作正向骨架（摘要公式 + 结果先结论后证据 + 润色纪律）",
+  "stage": "writing",
+  "topics": [
+    "abstract",
+    "results",
+    "evidence-map",
+    "terminology",
+    "polish",
+    "number-consistency"
+  ],
+  "metrics": [],
+  "adapted": true,
+  "source": "本知识库 runbook-writing / runbook-polishing + metric-definitions 沉淀"
+}

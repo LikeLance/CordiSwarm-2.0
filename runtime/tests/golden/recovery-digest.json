@@ -1,0 +1,11 @@
+{
+  "scenario": "recovery-core",
+  "seed": 20260910,
+  "entries": [
+    {
+      "name": "checkpoint-recovery",
+      "digest": "0xd44330c7"
+    }
+  ],
+  "updatedAt": "2026-09-02T02:31:06.288Z"
+}

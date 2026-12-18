@@ -1,0 +1,123 @@
+{
+  "rules": [
+    {
+      "id": "R-STAT-001",
+      "pattern": "p\\s*[<≤]\\s*0\\.05",
+      "kb_ref": null,
+      "hit_count": 0,
+      "note": "未校正的 p 值出现在正文——检查是否有多重比较校正说明"
+    },
+    {
+      "id": "R-STAT-002",
+      "pattern": "accuracy\\s*=\\s*[0-9]+\\.?[0-9]*%",
+      "kb_ref": null,
+      "hit_count": 0,
+      "note": "正文直接出现准确率数字——核对与 metrics.csv 是否一致"
+    },
+    {
+      "id": "R-CONSISTENCY-001",
+      "pattern": "\\[pending\\]|TODO",
+      "kb_ref": null,
+      "hit_count": 0,
+      "note": "稿件中残留 pending/TODO 占位——正式稿不允许"
+    },
+    {
+      "id": "R-CITATION-001",
+      "pattern": "\\[\\?\\]|cite\\{[^}]*\\?",
+      "kb_ref": null,
+      "hit_count": 0,
+      "note": "未解析引用/占位引用——需 1:1 核验"
+    },
+    {
+      "id": "R-STAT-003",
+      "pattern": "AUC\\s*[=：:][^\\n]{0,60}(?![^\\n]*(CI|置信区间|bootstrap))",
+      "kb_ref": null,
+      "hit_count": 0,
+      "note": "AUC 单点出现而无区间说明——核对 bootstrap 95% CI 是否缺失"
+    },
+    {
+      "id": "R-STAT-004",
+      "pattern": "(外部验证|外部测试|外部队列)(?![^\\n]*(冻结|内部验证确定|internal validation))",
+      "kb_ref": null,
+      "hit_count": 0,
+      "note": "外部验证协议表述——核对模型选择/阈值是否基于内部验证、外部集是否冻结"
+    },
+    {
+      "id": "R-CONSISTENCY-002",
+      "pattern": "(AUC|Accuracy|Sensitivity|Specificity)[^\\n]{0,40}\\d\\.\\d{2,}",
+      "kb_ref": null,
+      "hit_count": 0,
+      "note": "稿件出现具体指标数字——与 metrics.csv/逐样本记录核验是否可复算"
+    },
+    {
+      "id": "R-STAT-005",
+      "pattern": "(fold.?1|单折|screening|筛选).{0,30}(AUC|提升|超过|优于|SOTA|最优)",
+      "kb_ref": null,
+      "hit_count": 0,
+      "note": "单折/筛选结果出现在结论语境——核对是否已按五折 OOF 与正式预算验证"
+    },
+    {
+      "id": "R-METHOD-001",
+      "pattern": "消融.{0,20}(同时|开关|关闭|打开).{0,20}(解码器|模块|分支|损失)",
+      "kb_ref": null,
+      "hit_count": 0,
+      "note": "消融组同时开关多模块——核对单因素归因是否成立"
+    },
+    {
+      "id": "R-METHOD-002",
+      "pattern": "训练.{0,20}(真值|GT).{0,20}(mask|掩膜).{0,20}推理.{0,20}(预测|模型输出)",
+      "kb_ref": null,
+      "hit_count": 0,
+      "note": "训练用真值、推理用预测输入——核对训练-推理分布对齐"
+    },
+    {
+      "id": "R-COMPLIANCE-001",
+      "pattern": "(数据集|数据来源).{0,25}(Kaggle|百度网盘|GitHub镜像|二手|重打包)",
+      "kb_ref": null,
+      "hit_count": 0,
+      "note": "数据集来源为二手镜像/重打包——核对官方页面许可与 DOI"
+    },
+    {
+      "id": "R-CITATION-002",
+      "pattern": "@(article|inproceedings)\\s*\\{[^}]{0,200}(doi|pages)",
+      "kb_ref": null,
+      "hit_count": 0,
+      "note": "BibTeX 条目含 doi/pages——核对 CrossRef 是否一致、arXiv 编号是否误作 DOI"
+    },
+    {
+      "id": "R-CONSISTENCY-003",
+      "pattern": "(伪标签|代理数据|合成数据).{0,25}(Dice|IoU|AUC|F1|准确率|性能|临床|泛化)",
+      "kb_ref": null,
+      "hit_count": 0,
+      "note": "代理/伪标签指标与临床/泛化表述同现——核对数据域标注与结论边界"
+    },
+    {
+      "id": "R-WRITING-001",
+      "pattern": "(显著提升|显著改善|大幅提高|极大增强)(?![^。\\n]*(p\\s*[<≤]|CI|置信区间|bootstrap))",
+      "kb_ref": null,
+      "hit_count": 0,
+      "note": "正向断言句出现但句内无统计支撑（p 值/CI）——按 writing 知识 NP030/NP031 补齐证据或改写边界"
+    },
+    {
+      "id": "R-PERF-001",
+      "pattern": "(训练|推理).{0,30}(小时|分钟|GPU|显卡|Epoch)共.{0,10}时间|耗时.{0,20}(小时|分钟)",
+      "kb_ref": null,
+      "hit_count": 0,
+      "note": "性能数字/训练时长出现——核对 snapshot_environment.py 环境快照与复现记录（对照 perf 知识 NP026-NP028）"
+    },
+    {
+      "id": "R-CONSISTENCY-004",
+      "pattern": "\\[正\\]|\\[错\\]|\\[对]|\\[误]",
+      "kb_ref": null,
+      "hit_count": 0,
+      "note": "稿件出现 [正]/[错]/[对]/[误] 等对错出处标记——正文/图表不得含编辑期占位批注（对齐 writing 知识草稿清洁纪律）"
+    },
+    {
+      "id": "R-PERF-002",
+      "pattern": "无头文件|No header|missing header|文件头缺失",
+      "kb_ref": null,
+      "hit_count": 0,
+      "note": "无头文件/文件头缺失描述出现——数据文件必须带列头以支持逐样本复算（对齐 R014 生产统计管线）"
+    }
+  ]
+}

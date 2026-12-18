@@ -1,0 +1,23 @@
+{
+  "id": "DRAFT-002",
+  "title": "关键模块被 detach/分离导致无梯度、消融失真",
+  "category": "method",
+  "severity": "major",
+  "error_signature": [
+    "detach",
+    "detached",
+    "无梯度",
+    "梯度不更新"
+  ],
+  "root_cause": "模块输出在训练中被误 detach/停止梯度，主损失无法回传到该模块，结构贡献被低估或失效",
+  "behavioral_root_cause": "依赖可视化/直觉验证 -> 没写梯度检查测试",
+  "rec_approach": "对每个需学习模块加梯度回传单测（loss 对该模块参数梯度非零）；避免复用推理路径张量",
+  "forbid": [
+    "把需训练的模块输出 detach 后接 loss",
+    "只在推理模式验证模块而忽略训练梯度"
+  ],
+  "principles": [],
+  "prescan_pattern": "",
+  "last_updated": "2026-08-27",
+  "status": "draft"
+}

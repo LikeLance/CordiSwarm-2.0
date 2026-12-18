@@ -1,0 +1,17 @@
+{
+  "id": "R001",
+  "title": "医学影像分类统计报告骨架（bootstrap CI + 配对检验）",
+  "stage": "validation",
+  "topics": [
+    "medical",
+    "imaging",
+    "bootstrap",
+    "paired"
+  ],
+  "metrics": [
+    "auc",
+    "qwk"
+  ],
+  "adapted": true,
+  "source": "Project_MultiViewBreast"
+}

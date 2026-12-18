@@ -1,0 +1,26 @@
+{
+  "id": "NP031",
+  "title": "润色纪律：术语全文一致 + 抑制空泛形容 + 数字漂移检查",
+  "category": "writing",
+  "severity": "major",
+  "error_signature": [],
+  "ktype": "writing",
+  "rec_approach": "三段式润色：①术语全局一致——维护术语表（概念 -> 英文标准词），图内标签\\/正文\\/表头\\/图注同名，避免中英混用与同义换词；②空泛形容换写实量词——把\"显著\\/大幅\\/明显提升\"替换为具体数字与检验（附 CI\\/p），无检验不写程度词；③数字漂移检查——修订后跑 check_number_drift.py，MISMATCH 表示稿件出现指标集外数字，以指标 CSV\\/原始预测为准修稿件（禁止反向），MISSING 补报漏报指标；每条 mismatch 人工复核后改，不把 pending 主张措辞改成事实断言。",
+  "forbid": [
+    "全局混用同一概念的不同词（中英混用/同义换词）",
+    "发现稿件数字与指标不一致时反改指标来源去迁就稿件"
+  ],
+  "principles": [
+    "P-HONESTY-001"
+  ],
+  "prescan_pattern": "(显著|大幅|明显|substantial|significant).*(提升|优于|改进|优势)",
+  "last_updated": "2026-08-28",
+  "status": "formal",
+  "verification_cmd": "check_number_drift --warn 报告无新增 mismatch（或已说明）；术语表扫描全文一致",
+  "rec_command": "python skills/neural-paper-workflow/scripts/check_number_drift.py --manuscript manuscript.tex --metrics .neural-paper/metrics.csv --warn",
+  "rec_auto_fix": false,
+  "forbid_reason": "术语漂移与空泛形容削弱可复现性，反向改指标破坏诚实性",
+  "forbid_consequence": "审稿/复算发现措辞空泛或数字对不上 -> 质疑严谨性",
+  "fallback_approach": "consult runbook-polishing.md 逻辑审计清单与数字修正纪律",
+  "fallback_command": "grep 术语|数字漂移 references/runbook-polishing.md"
+}

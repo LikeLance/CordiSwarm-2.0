@@ -1,0 +1,27 @@
+{
+  "id": "NP015",
+  "title": "短预算/筛选实验被包装成正式结论",
+  "category": "process",
+  "severity": "critical",
+  "error_signature": [
+    "screening",
+    "筛选",
+    "短预算",
+    "限批次",
+    "smoke"
+  ],
+  "root_cause": "限批次/低分辨率/少 epoch 的占位实验被当作正式性能结论或 SOTA 声明",
+  "behavioral_root_cause": "渴望漂亮结果 -> 把占位实验当作最终证据",
+  "rec_approach": "限预算实验统一标注 screening，区分筛选与正式；正式结论需完整预算、多种子、独立验证",
+  "forbid": [
+    "把筛选结果写为 SOTA/首创/显著优越",
+    "短预算结果进入正式对比表"
+  ],
+  "principles": [
+    "P-STAT-002"
+  ],
+  "prescan_pattern": "(筛选|screening|短预算|smoke).*(SOTA|最优|优于|正式)",
+  "last_updated": "2026-08-27",
+  "status": "formal",
+  "ktype": "error"
+}

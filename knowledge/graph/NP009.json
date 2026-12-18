@@ -1,0 +1,24 @@
+{
+  "id": "NP009",
+  "title": "训练期最佳验证点被当作独立测试结果",
+  "category": "statistics",
+  "severity": "major",
+  "error_signature": [
+    "best",
+    "最佳验证",
+    "独立评估",
+    "训练期"
+  ],
+  "root_cause": "选 checkpoint 与报告最终指标共用同一验证集，训练期 best-val 行被当作独立评估写入正式表格",
+  "behavioral_root_cause": "渴望最优 -> 选表现最好的验证点当最终结果",
+  "rec_approach": "正式表格只接受完整、独立、冻结配置下的评估；best-val 仅用于选点，另设从未参与选择的测试集",
+  "forbid": [
+    "把 best-valid 行标为独立评估",
+    "训练/验证/测试同一集合重复复用"
+  ],
+  "principles": [],
+  "prescan_pattern": "(best|最佳验证).*(AUC|Dice|mIoU|F1).*(独立|测试|评估)",
+  "last_updated": "2026-08-27",
+  "status": "formal",
+  "ktype": "error"
+}

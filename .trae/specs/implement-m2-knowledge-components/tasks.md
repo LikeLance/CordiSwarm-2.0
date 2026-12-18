@@ -1,0 +1,68 @@
+# Tasks
+
+- [x] Task 1: 初始化 runtime 工程脚手架
+  - [x] SubTask 1.1: 创建 `runtime/package.json`（`"type":"module"`，devDependencies 锁定 `cordis@4.0.0-rc.8`、`@cordisjs/loader`、`@cordisjs/plugin-hmr`、`typescript`、`vitest`、`@types/node`；scripts：`build`/`test`/`dev`/`demo`）
+  - [x] SubTask 1.2: 创建 `runtime/tsconfig.json`（strict、ES2022、moduleResolution bundler、outDir dist、include src/tests）
+  - [x] SubTask 1.3: 创建 `runtime/vitest.config.ts`（node 环境，testTimeout 放宽至 30s——因桥接 Python 子进程）
+  - [x] SubTask 1.4: 执行 `npm install` 验证依赖可解析；`git diff --check` 通过
+- [x] Task 2: 实现运行时配置 `src/config.ts`
+  - [x] SubTask 2.1: 定义 `RuntimeConfig` 接口与默认值（repoRoot 由 `package.json` 位置向上探测至含 `knowledge/`、`scripts/` 的目录）
+  - [x] SubTask 2.2: 支持 `process.env` 覆盖（`PYTHON_BIN`、`RUNTIME_PORT`、`bridgeTimeoutMs`），`NP_KNOWLEDGE_ROOT` 透传给 Python
+- [x] Task 3: 实现 Python CLI 桥 `src/bridge.ts`
+  - [x] SubTask 3.1: `runPython(script, args, opts?) → Promise<{stdout,stderr,exitCode,error}>`，`spawn(config.python, [scriptPath, ...args])`，`shell:false`
+  - [x] SubTask 3.2: 超时 kill（默认 60s）、stdout/stderr 编码 UTF-8、`error` 在超时/启动失败时非 null
+  - [x] SubTask 3.3: 便捷封装 `npKnowledge(...args)`、`npRun(...args)`、`validateProjectState(...args)`（脚本路径拼 `scriptsDir`）
+- [x] Task 4: 实现 Cordis 内核适配 `src/kernel.ts`
+  - [x] SubTask 4.1: `Context`：`effect(disposer)` 注册可逆副作用、`on/emit` 事件、`dispose()` 按 LIFO 逆序执行 disposer
+  - [x] SubTask 4.2: 插件协议 `Plugin = { name, apply(ctx) }`，`Kernel.load(plugin)` / `unload(name)` 维护已加载插件与副作用栈
+- [x] Task 5: 实现能力注册表 `src/capabilities/types.ts` + `registry.ts`
+  - [x] SubTask 5.1: 定义 `ServiceDefinition`（id/service/methods）、`Provider`（实现）、`Consumer`（按接口调用）、`CapabilityPlugin`（name/def/mount/unmount）
+  - [x] SubTask 5.2: `Registry`：`register`、`mount(name)`、`unmount(name)`（执行 unmount 钩子回滚）、`list()`、`call(service.method, params)`；重复挂载返回错误
+- [x] Task 6: 实现 `src/plugins/kb-engine.ts`（Service `kb.engine`）
+  - [x] SubTask 6.1: `match(symptom, opts?)` → 桥接 `npKnowledge("engine", symptom, ...)`，解析 stdout JSON 为 `EngineResult`
+  - [x] SubTask 6.2: `validate()` → 桥接 `npKnowledge("validate")`，解析 `KNOWLEDGE_VALIDATE: PASS/FAIL` 为 `ValidateResult`
+- [x] Task 7: 实现 `src/plugins/kb-principles.ts`（Service `kb.principles`）
+  - [x] SubTask 7.1: `list()` 直读 `knowledgeDir/graph/principles.json` → `PrinciplesResult`（文件缺失返回空数组 + error 字段）
+  - [x] SubTask 7.2: `phaseDFilter(forbid[])` 复现 `_principles_reject`：拼接 forbid 后逐个 forbidden_pattern 正则搜索
+- [x] Task 8: 实现 `src/plugins/kb-prescan.ts`（Service `kb.prescan`）
+  - [x] SubTask 8.1: `scan(srcDir, opts?)` → 桥接 `npKnowledge("prescan", srcDir, "--json", "--no-writeback")`，解析为 `PrescanResult`
+  - [x] SubTask 8.2: 非零退出码时抛出带 stdout/stderr 的可读错误（不吞异常）
+- [x] Task 9: 实现 `src/plugins/kb-recipes.ts`（Service `kb.recipes`）
+  - [x] SubTask 9.1: `search(query, opts?)` → 桥接 `npKnowledge("recipe-search", query, "--json", [--stage][--metrics][--top])`，解析 JSON 数组为 `RecipeHit[]`
+  - [x] SubTask 9.2: 空输出/无命中返回 `[]`（不报错）
+- [x] Task 10: 实现 `src/plugins/checkers.ts`（Service `check.gates`）
+  - [x] SubTask 10.1: `checkState(project, opts?)` → 桥接 `npRun("verify", project, ...)`，返回 `CheckerResult`（原始 stdout/stderr/exitCode）
+  - [x] SubTask 10.2: `checkDiscipline(project)` → 桥接 `validateProjectState(project, "--strict")`，返回 `CheckerResult`
+- [x] Task 11: 实现 RPC server `src/server.ts` + CLI 演示
+  - [x] SubTask 11.1: `startServer(port)`：原生 `http` 监听 `127.0.0.1:8123`，`POST /rpc` 解析 `{method,params}` → 路由到 registry；返回 `{ok,result|error}`；`runtime.status` 返回版本/端口/已挂载能力
+  - [x] SubTask 11.2: 方法映射：`capability.list/mount/unmount`、`kb.engine.match/validate`、`kb.principles.list/phaseDFilter`、`kb.prescan.scan`、`kb.recipes.search`、`check.gates.checkState/checkDiscipline`
+  - [x] SubTask 11.3: CLI 演示入口 `demo`：加载全部 5 插件 → 挂载 → 执行 `kb.engine.validate` + `kb.recipes.search("bootstrap ci 医学影像分类",{stage:"validation"})` → 打印结果 → 卸载退出
+- [x] Task 12: 编写 vitest 测试（tests/ 下 9 个文件）
+  - [x] SubTask 12.1: `bridge.test.ts`：参数安全（含特殊字符参数不被 shell 解释）、`engine` 返回 JSON、超时场景（用短超时 + 睡眠脚本模拟）
+  - [x] SubTask 12.2: `kernel.test.ts`：effect LIFO 逆序、dispose 后监听移除
+  - [x] SubTask 12.3: `registry.test.ts`：mount/unmount 回滚、重复挂载报错、list 一致
+  - [x] SubTask 12.4: `kb-engine.test.ts`：`match("多个假设未校正，直接解读 p 值")` 命中 NP001 且 rec_approach 非空；`validate()` pass
+  - [x] SubTask 12.5: `kb-principles.test.ts`：`list()` 返回 ≥10 原则；`phaseDFilter(["p < 0.05 逐假设解读"])` 为 true
+  - [x] SubTask 12.6: `kb-prescan.test.ts`：对含 "TODO" 的临时 .md 目录命中 R-CONSISTENCY-001（R-STAT-* 规则存在双重转义数据缺陷，故以可命中规则验证）；不存在的目录抛错；hit_count 未被改动
+  - [x] SubTask 12.7: `kb-recipes.test.ts`：`search("bootstrap ci 医学影像分类",{stage:"validation"})` top1=R001；无关查询返回 []
+  - [x] SubTask 12.8: `checkers.test.ts`：`checkState` 对不存在 project 返回非零 exitCode 且不抛异常
+  - [x] SubTask 12.9: `server.test.ts`：起 server（随机端口），`runtime.status` ok、`capability.mount("kb-recipes")` 后 list 含之、关闭 server
+- [x] Task 13: M2 验收
+  - [x] SubTask 13.1: `npm test` 全绿
+  - [x] SubTask 13.2: `npm run demo`（或 `node dist/server.js demo`）执行 validate + recipe-search，输出 PASS 与非空命中
+  - [x] SubTask 13.3: `git diff --check` 无空白/冲突标记；确认未改动 `knowledge/`、`scripts/`、`docs/`、`references/`
+
+# Task Dependencies
+
+- [Task 2] depends on [Task 1]
+- [Task 3] depends on [Task 2]
+- [Task 4] depends on [Task 1]
+- [Task 5] depends on [Task 4]
+- [Task 6] depends on [Task 3, Task 5]
+- [Task 7] depends on [Task 5]
+- [Task 8] depends on [Task 3, Task 5]
+- [Task 9] depends on [Task 3, Task 5]
+- [Task 10] depends on [Task 3, Task 5]
+- [Task 11] depends on [Task 6-10]
+- [Task 12] depends on [Task 3-11]（其中 12.1/12.2/12.3 可在 Task 3-5 完成后先行；12.4-12.8 依赖对应插件；12.9 依赖 Task 11）
+- [Task 13] depends on [Task 12]

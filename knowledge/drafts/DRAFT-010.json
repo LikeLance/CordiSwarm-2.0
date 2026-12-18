@@ -1,0 +1,23 @@
+{
+  "id": "DRAFT-010",
+  "title": "原始标注语义未核验、标签映射缺失",
+  "category": "compliance",
+  "severity": "major",
+  "error_signature": [
+    "malignancy",
+    "评分",
+    "标签映射",
+    "三分类"
+  ],
+  "root_cause": "原始标注常为连续/多语义评分，未定义标签映射规则就当作分类标签，混淆标注丰富与标签可直接训练",
+  "behavioral_root_cause": "把标注丰富误解为标签可直接用于训练",
+  "rec_approach": "先核验原始标注语义（如 LIDC malignancy 1-5），显式定义 1-2 良/4-5 恶/3 丢弃等映射，normal 类自行定义并写清",
+  "forbid": [
+    "把评分制原始标注直接当良/恶/正常三分类标签",
+    "不交代标签映射规则"
+  ],
+  "principles": [],
+  "prescan_pattern": "",
+  "last_updated": "2026-08-27",
+  "status": "draft"
+}

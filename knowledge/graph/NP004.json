@@ -1,0 +1,32 @@
+{
+  "id": "NP004",
+  "title": "不可复现数字进稿：论文数字无法复算被评审拆穿",
+  "category": "compliance",
+  "severity": "critical",
+  "error_signature": [
+    "AUC",
+    "Accuracy",
+    "p\\s*[<≤=].*无法复现",
+    "数字.*不一致"
+  ],
+  "root_cause": "稿件数字与 metrics.csv/逐样本记录不一致，或沿用旧图旧表未用最新结果重算",
+  "behavioral_root_cause": "沿用旧图旧表 -> 未用最新结果重算 -> 数字漂移",
+  "rec_approach": "稿件每个数字必须可复算，与 metrics.csv/逐样本推理记录对齐；发现无法复现时用真实重算结果替换并修正结论（如 DeLong 重算不显著则改写为趋势表述）",
+  "forbid": [
+    "引用无法复现的 AUC/p 值",
+    "用旧实验结果替代最新结果"
+  ],
+  "principles": [
+    "P-HONESTY-001"
+  ],
+  "prescan_pattern": "(AUC|p\\s*[<≤]\\s*0\\.0[0-9])",
+  "last_updated": "2026-08-28",
+  "status": "formal",
+  "verification_cmd": "从逐样本预测重算指标并比对稿件数字",
+  "rec_command": "python scripts/check_number_drift.py",
+  "forbid_reason": "无法复算的数字无法追溯",
+  "forbid_consequence": "审稿核验失败 -> 拒稿",
+  "fallback_approach": "consult pitfall-catalog",
+  "fallback_command": "grep 数字漂移 references/pitfall-catalog.md",
+  "ktype": "error"
+}

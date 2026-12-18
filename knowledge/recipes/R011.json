@@ -1,0 +1,15 @@
+{
+  "id": "R011",
+  "title": "类 LIDC 评分标注映射规范（malignancy 1-5 → 良/恶/不确定）",
+  "stage": "data",
+  "topics": [
+    "label",
+    "annotation",
+    "lidc",
+    "mapping",
+    "medical"
+  ],
+  "metrics": [],
+  "adapted": true,
+  "source": "本机 Codex 会话 019e1273（LIDC-IDRI 标注解析与标签映射）"
+}

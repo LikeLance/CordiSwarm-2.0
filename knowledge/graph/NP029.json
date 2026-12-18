@@ -1,0 +1,27 @@
+{
+  "id": "NP029",
+  "title": "摘要公式：背景-缺口-方法-结果-结论 + 结果数字绑定证据",
+  "category": "writing",
+  "severity": "major",
+  "error_signature": [],
+  "ktype": "writing",
+  "rec_approach": "按五段写摘要：①背景（宿主机制族盘点）；②缺口（用宿主语言给出缺失交互及其在目标任务上的代价）；③方法（一句话引入整篇 idea 或统一对象，搬运单位是整篇 idea 而非零件清单）；④结果（每个主主张对应 evidence-map 的 supported 主张，数字只取 evidence-map/experiment-registry/metrics.csv 冻结来源，禁止凭记忆写数字）；⑤结论（带边界，写\"在 X 数据集/协议下\"而非全局超越）。摘要与引言的每个主主张必须被实验证据显式支持；重叠 CI 写\"描述性排名，未建立优越性\"。写完用 check_number_drift.py 核对结果句数字与冻结指标集合一致。",
+  "forbid": [
+    "在摘要/引言写 evidence-map 中无 supported 状态的定性主张",
+    "凭记忆填写结果数字或未标定的效应量"
+  ],
+  "principles": [
+    "P-HONESTY-001",
+    "P-STAT-004"
+  ],
+  "prescan_pattern": "(SOTA|最优|state-of-the-art|显著提升|首次超越)",
+  "last_updated": "2026-08-28",
+  "status": "formal",
+  "verification_cmd": "主张-证据映射：摘要每个主主张在 evidence-map 中标 supported；结果句数字与 check_number_drift 集合一致",
+  "rec_command": "python skills/neural-paper-workflow/scripts/check_number_drift.py --manuscript manuscript.tex --metrics .neural-paper/metrics.csv --warn",
+  "rec_auto_fix": false,
+  "forbid_reason": "无证据背书时，摘要里的定性主张与数字会被审稿人当成事实核对",
+  "forbid_consequence": "审稿人拆穿摘要夸大 -> 一票拒绝或要求补实验",
+  "fallback_approach": "consult runbook-writing.md 主张-证据映射表与审稿预演措辞",
+  "fallback_command": "grep 摘要|主张-证据映射 references/runbook-writing.md"
+}

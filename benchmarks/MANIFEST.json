@@ -1,0 +1,57 @@
+{
+  "generatedAt": "2026-09-11T09:25:03.347Z",
+  "model": "Spark-X2.5-4B-FP8",
+  "modelDir": "/home/black/models/local-llm/Spark-X2.5-4B-FP8",
+  "benchmarks": [
+    {
+      "name": "IFEval",
+      "source": "HuggingFace dataset google/IFEval (revision 966cd89545d6b6acfd7638bc708b98261ca58e84), mirrored via hf-mirror.com",
+      "url": "https://hf-mirror.com/datasets/google/IFEval/resolve/main/ifeval_input_data.jsonl",
+      "path": "/home/black/BlackSheep/CordiSwarm/benchmarks/ifeval/ifeval_input_data.jsonl",
+      "bytes": 207111,
+      "sha256": "6a85310ca8ce15eff755aa08a3a4ff931c7e273e7515ebb3c492ea85fd8288f2",
+      "rows": 541,
+      "schema": "JSONL; fields: key (string), prompt (string), instruction_id_list (list[string]), kwargs (list[object])",
+      "sampleQuestion": "Write a 300+ word summary of the wikipedia page \"https://en.wikipedia.org/wiki/Raymond_III,_Count_of_Tripoli\". Do not use any commas and highlight at least 3 sections that has titles in markdown format, for example *highlighted section part 1*, *highlighted section part 2*, *highlighted section part 3*.",
+      "sampleAnswer": "{\"instruction_id_list\":[\"punctuation:no_comma\",\"detectable_format:number_highlighted_sections\",\"length_constraints:number_words\"],\"kwargs\":[{},{\"num_highlights\":3},{\"relation\":\"at least\",\"num_words\":300}]}"
+    },
+    {
+      "name": "SWE-bench Verified",
+      "source": "HuggingFace dataset princeton-nlp/SWE-bench_Verified (revision c104f840cc67f8b6eec6f759ebc8b2693d585d4a), mirrored via hf-mirror.com",
+      "url": "https://hf-mirror.com/datasets/princeton-nlp/SWE-bench_Verified/resolve/main/data/test-00000-of-00001.parquet",
+      "path": "/home/black/BlackSheep/CordiSwarm/benchmarks/swe-bench-verified/test-00000-of-00001.parquet",
+      "bytes": 2096679,
+      "sha256": "a45b1fe4e2f0c8390b2b2938ac83e92ed5979000856808f3679c07812e9e6dcd",
+      "rows": 500,
+      "schema": "Parquet; fields: repo, instance_id, base_commit, patch, test_patch, problem_statement, hints_text, created_at, version, FAIL_TO_PASS, PASS_TO_PASS, environment_setup_commit, difficulty",
+      "sampleQuestion": "[instance_id=astropy__astropy-12907 repo=astropy/astropy] Modeling's `separability_matrix` does not compute separability correctly for nested CompoundModels\nConsider the following model:\r\n\r\n```python\r\nfrom astropy.modeling import models as m\r\nfrom astropy.modeling.separable import separability_matrix\r\n\r\ncm = m.Linear1D(10) & m.Linear1D(5)\r\n```\r\n\r\nIt's separability matrix as you might expect is a diagonal:\r\n\r\n```python\r\n>>> separability_matrix(cm)\r\narray([[ True, False],\r\n       [False,  True]])\r…[truncated, total 1304 chars]",
+      "sampleAnswer": "diff --git a/astropy/modeling/separable.py b/astropy/modeling/separable.py\n--- a/astropy/modeling/separable.py\n+++ b/astropy/modeling/separable.py\n@@ -242,7 +242,7 @@ def _cstack(left, right):\n         cright = _coord_matrix(right, 'right', noutp)\n     else:\n         cright = np.zeros((noutp, right.shape[1]))\n-        cright[-right.shape[0]:, -right.shape[1]:] = 1\n+        cright[-right.shape[0]:, -right.shape[1]:] = right\n \n     return np.hstack([cleft, cright])\n \n"
+    },
+    {
+      "name": "AIME 2026",
+      "source": "HuggingFace dataset MathArena/aime_2026 (revision d2de22f3c656b4f56cf8981212186377d1e23bc3), mirrored via hf-mirror.com",
+      "url": "https://hf-mirror.com/datasets/MathArena/aime_2026/resolve/main/data/train-00000-of-00001.parquet",
+      "path": "/home/black/BlackSheep/CordiSwarm/benchmarks/aime-2026/train-00000-of-00001.parquet",
+      "bytes": 10065,
+      "sha256": "d91db799651b4cc1f0734f52792a695c9cc60dac342524b3d8e5b2ff31c3e957",
+      "rows": 30,
+      "schema": "Parquet; fields: problem_idx, answer, problem",
+      "sampleQuestion": "Patrick started walking at a constant rate along a straight road from school to the park. One hour after Patrick left, Tanya started running along the same road from school to the park. One hour after Tanya left, Jose started bicycling along the same road from school to the park. Tanya ran at a constant rate of $2$ miles per hour faster than Patrick walked, Jose bicycled at a constant rate of $7$ miles per hour faster than Tanya ran, and all three arrived at the park at the same time. The distan…[truncated, total 626 chars]",
+      "sampleAnswer": "277"
+    }
+  ],
+  "unreachable": [
+    {
+      "name": "GPQA",
+      "reason": "HF dataset Idavidrein/gpqa is access-restricted; https://hf-mirror.com/datasets/Idavidrein/gpqa/resolve/main/gpqa_diamond.csv -> HTTP 403 \"Access to dataset Idavidrein/gpqa is restricted and you are not in the authorized list.\""
+    },
+    {
+      "name": "HLE (Humanity's Last Exam)",
+      "reason": "HF dataset cais/hle is access-restricted; https://hf-mirror.com/datasets/cais/hle/resolve/main/data/test-00000-of-00001.parquet -> HTTP 403 \"Access to dataset cais/hle is restricted and you are not in the authorized list.\""
+    },
+    {
+      "name": "huggingface.co (host)",
+      "reason": "Direct host unreachable from server: curl https://huggingface.co -> HTTP 000, curl exit 28 (operation timed out)."
+    }
+  ]
+}

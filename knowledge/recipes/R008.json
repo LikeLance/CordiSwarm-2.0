@@ -1,0 +1,17 @@
+{
+  "id": "R008",
+  "title": "医学影像分类主表对比基线选择（4 分类 + 2 分割，口径分离）",
+  "stage": "validation",
+  "topics": [
+    "baseline",
+    "comparison",
+    "classification",
+    "segmentation",
+    "ablation"
+  ],
+  "metrics": [
+    "auc"
+  ],
+  "adapted": true,
+  "source": "本机 Codex 会话 019fd762（BUCAD 主表基线挑选）"
+}

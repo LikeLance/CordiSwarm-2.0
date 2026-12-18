@@ -1,0 +1,16 @@
+{
+  "id": "NP025",
+  "title": "实验可信度防线：病例级泄漏检查 + 校准/安全门（预注册负对照与非扰动回归）",
+  "ktype": "experiment",
+  "category": "experiment",
+  "severity": "major",
+  "error_signature": [],
+  "rec_approach": "每个预测包进入 compare/ablation 前先跑 check_leakage.py 验证病例级划分边界（同一 group_id/case_id 不跨 fold_id），任一违规即中止该模型指标产出；部署前用 calibration_gates.py 过 ECE/Brier 校准门（--ece-max/--brier-max）与 abstention/coverage 安全门（--abstain-col/--coverage-min/--selective-error-max）及 worst-subgroup 门（--subgroup-col），任一 FAIL 即 exit 1；机制类候选晋级五折须同步预注册『理论预测无增益』的负对照条件与非扰动回归检查（新子件只覆盖目标模式、旧指标回退≤1×fold-SD）。报告携带 domain tier（target/proxy/public/pseudo-label），代理指标不得冒充临床证据。",
+  "verification_cmd": "泄漏断言：折叠 group_id 交集为空；校准/安全门每项输出 GATE PASS/FAIL；负对照命中 delta≈0 才允许归因机制",
+  "rec_command": "python skills/neural-paper-workflow/scripts/check_leakage.py --predictions runs/EXP-001/predictions.csv | python skills/neural-paper-workflow/scripts/calibration_gates.py --predictions runs/EXP-001/predictions.csv --ece-max 0.05 --brier-max 0.25 --abstain-col abstain --coverage-min 0.5 --selective-error-max 0.1 --subgroup-col site --out gates.json",
+  "principles": [
+    "P-STAT-003"
+  ],
+  "last_updated": "2026-08-28",
+  "status": "formal"
+}

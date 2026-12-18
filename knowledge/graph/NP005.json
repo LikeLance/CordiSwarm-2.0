@@ -1,0 +1,28 @@
+{
+  "id": "NP005",
+  "title": "医学AI单点指标缺不确定性：无CI/显著性/患者级划分",
+  "category": "statistics",
+  "severity": "major",
+  "error_signature": [
+    "AUC.*(无",
+    "没有).*(CI",
+    "置信",
+    "显著)",
+    "单点指标",
+    "缺.*bootstrap"
+  ],
+  "root_cause": "只报单点 AUC/Acc/Sens/Spec，未给 95% CI、bootstrap 区间、显著性检验（DeLong）与患者级划分说明",
+  "behavioral_root_cause": "指标好看就够了 -> 省略不确定性 -> 评审质疑稳定性",
+  "rec_approach": "医学影像结果必须报 bootstrap 95% CI、DeLong/配对显著性检验与患者级划分说明；海报与论文口径一致",
+  "forbid": [
+    "以单点指标替代区间估计",
+    "省略显著性检验"
+  ],
+  "principles": [
+    "P-STAT-004"
+  ],
+  "prescan_pattern": "AUC\\s*[=：:]",
+  "last_updated": "2026-08-27",
+  "status": "formal",
+  "ktype": "error"
+}

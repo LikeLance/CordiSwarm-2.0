@@ -1,0 +1,17 @@
+{
+  "id": "R013",
+  "title": "创新候选预注册与新颖性审计骨架（C.1 打分 + arXiv 撞车 + 四问）",
+  "stage": "conception",
+  "topics": [
+    "innovation",
+    "novelty",
+    "idea",
+    "fusion",
+    "audit",
+    "arxiv",
+    "c1"
+  ],
+  "metrics": [],
+  "adapted": true,
+  "source": "c1_score.py / scan_arxiv.py / check_innovation_brief.py（立项机械工具），内容取自 references/innovation-methods.md 与 reviewer-method.md 创新四问"
+}

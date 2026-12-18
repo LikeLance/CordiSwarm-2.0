@@ -1,0 +1,78 @@
+{
+  "data": [
+    {
+      "id": "page-index",
+      "title": "Agent 工作台",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1725264000000,
+      "canvasData": {
+        "x": 0,
+        "y": 0,
+        "group": 0,
+        "layoutSnapshot": {
+          "version": 1,
+          "contentHeight": 900,
+          "viewportWidth": 1440,
+          "sourceHash": "fnv1a-3a1e2881",
+          "measuredAt": 1788342473622
+        }
+      },
+      "devMetadata": {
+        "htmlSrc": "pages/index.html",
+        "interactions": [
+          {
+            "domId": "nav-session-canvas",
+            "targetPageId": "page-session-canvas",
+            "hideEdge": true,
+            "transitionLabel": "会话画布"
+          }
+        ]
+      }
+    },
+    {
+      "id": "page-session-canvas",
+      "title": "会话画布",
+      "type": "page",
+      "version": 1,
+      "createdAt": 1725264000000,
+      "canvasData": {
+        "x": 480,
+        "y": 0,
+        "group": 0,
+        "layoutSnapshot": {
+          "version": 1,
+          "contentHeight": 900,
+          "viewportWidth": 1440,
+          "sourceHash": "fnv1a-07c84710",
+          "measuredAt": 1788339299083
+        }
+      },
+      "devMetadata": {
+        "htmlSrc": "pages/session-canvas.html",
+        "interactions": [
+          {
+            "domId": "nav-workbench",
+            "targetPageId": "page-index",
+            "hideEdge": true,
+            "transitionLabel": "工作台"
+          }
+        ]
+      }
+    }
+  ],
+  "config": {
+    "autoLayout": true,
+    "deviceType": "desktop",
+    "designLibrary": {
+      "name": "源力",
+      "id": "dl_builtin_volcengine",
+      "version": null,
+      "scope": "built-in-global",
+      "path": "~/.trae-cn/design_libraries/dl_builtin_volcengine",
+      "versionSource": null
+    },
+    "visualEditorEnabled": false,
+    "showEdge": false
+  }
+}

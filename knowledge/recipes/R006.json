@@ -1,0 +1,15 @@
+{
+  "id": "R006",
+  "title": "DICOM 体数据预处理规范（空间排序 + Rescale HU 转换）",
+  "stage": "data",
+  "topics": [
+    "dicom",
+    "ct",
+    "preprocessing",
+    "hu",
+    "sorting"
+  ],
+  "metrics": [],
+  "adapted": true,
+  "source": "本机 Codex 会话 019e302d（肺结节 LIDC 读取排序与 HU 转换）"
+}

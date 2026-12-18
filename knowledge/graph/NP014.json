@@ -1,0 +1,27 @@
+{
+  "id": "NP014",
+  "title": "单折/单种子结论不可靠：主结论须五折 OOF 与多种子",
+  "category": "statistics",
+  "severity": "critical",
+  "error_signature": [
+    "单折",
+    "fold.?1",
+    "单种子",
+    "五折",
+    "OOF"
+  ],
+  "root_cause": "单一 fold/seed 指标方差大，易过拟合某一划分，结论不稳定",
+  "behavioral_root_cause": "用最好看的单折结果提前宣布创新成功",
+  "rec_approach": "先 fold1 筛选，通过后补五折 OOF 与锁定外部复核，以折间均值±std 作为主结论",
+  "forbid": [
+    "把单折或单 seed 结果写成主结论",
+    "单折外部集胜出即合入主线"
+  ],
+  "principles": [
+    "P-STAT-002"
+  ],
+  "prescan_pattern": "(fold.?1|单折).*(AUC|提升|超过|优于)",
+  "last_updated": "2026-08-27",
+  "status": "formal",
+  "ktype": "error"
+}

@@ -1,0 +1,13 @@
+{
+  "schema_version": "1.0",
+  "workflows": {
+    "speckit": {
+      "name": "CordiSwarm SDD Cycle",
+      "version": "1.1.0",
+      "description": "Constitution, specification, clarification, planning, checklist, tasks and analysis with explicit implementation approval",
+      "source": "local",
+      "installed_at": "2026-09-10T13:20:03.845924+00:00",
+      "updated_at": "2026-09-10T13:20:03.845936+00:00"
+    }
+  }
+}

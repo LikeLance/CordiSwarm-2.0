@@ -1,0 +1,16 @@
+{
+  "id": "R002",
+  "title": "CNN 架构图 figure-spec 三轨骨架（TikZ 导出）",
+  "stage": "figure",
+  "topics": [
+    "cnn",
+    "architecture",
+    "tikz",
+    "export"
+  ],
+  "metrics": [
+    "dpi"
+  ],
+  "adapted": false,
+  "source": "Project_DepthAttnCNN"
+}

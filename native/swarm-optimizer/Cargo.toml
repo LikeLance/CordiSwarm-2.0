@@ -1,0 +1,13 @@
+[package]
+name = "swarm-optimizer"
+version = "0.1.0"
+edition = "2021"
+description = "演化调度优化器 Rust 实现（与 runtime/src/distributed/optimizer/evolutionary.ts 对拍）"
+
+[[bin]]
+name = "swarm-optimizer"
+path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

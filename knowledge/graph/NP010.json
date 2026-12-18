@@ -1,0 +1,24 @@
+{
+  "id": "NP010",
+  "title": "二值掩膜插值再阈值化导致指标虚高",
+  "category": "method",
+  "severity": "major",
+  "error_signature": [
+    "bilinear",
+    "插值.*Dice",
+    "NEAREST",
+    "resize.*阈值"
+  ],
+  "root_cause": "评估/可视化时对二值 mask 做双线性/三线性插值再 >0 阈值化，人为膨胀掩膜与 Dice/IoU",
+  "behavioral_root_cause": "关注指标数字而非评估代码 -> 沿用默认插值",
+  "rec_approach": "掩膜一律用 NEAREST 插值；对 resize 前后像素差异与指标变化加回归测试",
+  "forbid": [
+    "对二值 mask 使用非最近邻插值",
+    "只测 resize 后统计而不测像素级一致"
+  ],
+  "principles": [],
+  "prescan_pattern": "(双线性|bilinear|resize).*(mask|掩膜|Dice|IoU)",
+  "last_updated": "2026-08-27",
+  "status": "formal",
+  "ktype": "error"
+}

@@ -1,0 +1,25 @@
+{
+  "id": "NP018",
+  "title": "DICOM 序列排序/HU 转换错误导致体数据错乱",
+  "category": "method",
+  "severity": "major",
+  "error_signature": [
+    "RescaleSlope",
+    "RescaleIntercept",
+    "SliceLocation",
+    "ImagePositionPatient",
+    "HU"
+  ],
+  "root_cause": "CT 序列按文件名而非空间位置排序造成层序错乱，未做 Rescale 转换则强度不可比",
+  "behavioral_root_cause": "默认文件系统顺序即医学采集顺序",
+  "rec_approach": "按 ImagePositionPatient[2]→SliceLocation→InstanceNumber 排序，用 pixels*RescaleSlope+RescaleIntercept 转 HU",
+  "forbid": [
+    "按文件名直接排序读取体数据",
+    "忽略 RescaleSlope/Intercept 直接使用原始像素值"
+  ],
+  "principles": [],
+  "prescan_pattern": "(排序|sort).*(文件名|filename|path)",
+  "last_updated": "2026-08-27",
+  "status": "formal",
+  "ktype": "error"
+}

@@ -1,0 +1,20 @@
+{
+  "id": "DRAFT-016",
+  "ktype": "error",
+  "title": "引擎未命中：名称 God 的不同称呼 宗教用语",
+  "category": "other",
+  "severity": "minor",
+  "error_signature": [
+    "名称"
+  ],
+  "root_cause": "",
+  "behavioral_root_cause": "",
+  "rec_approach": "",
+  "forbid": [],
+  "principles": [],
+  "prescan_pattern": "",
+  "source_event": "engine 未命中（2026-09-13）: 名称 God 的不同称呼 宗教用语",
+  "stage_context": [],
+  "last_updated": "2026-09-13",
+  "status": "draft"
+}

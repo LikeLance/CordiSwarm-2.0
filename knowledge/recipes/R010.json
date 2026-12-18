@@ -1,0 +1,15 @@
+{
+  "id": "R010",
+  "title": "投稿前审稿级自查清单（统计/指标/实现细节/排版/伦理）",
+  "stage": "writing",
+  "topics": [
+    "review",
+    "checklist",
+    "writing",
+    "statistics",
+    "compliance"
+  ],
+  "metrics": [],
+  "adapted": true,
+  "source": "本机 Codex 会话 019f49f6（论文批注）与 019f5075（国赛终评）"
+}

@@ -1,0 +1,20 @@
+{
+  "id": "DRAFT-014",
+  "ktype": "error",
+  "title": "引擎未命中：如何写好中文诗歌 创作技巧 格律要求",
+  "category": "other",
+  "severity": "minor",
+  "error_signature": [
+    "如何写好中文"
+  ],
+  "root_cause": "",
+  "behavioral_root_cause": "",
+  "rec_approach": "",
+  "forbid": [],
+  "principles": [],
+  "prescan_pattern": "",
+  "source_event": "engine 未命中（2026-09-13）: 如何写好中文诗歌 创作技巧 格律要求",
+  "stage_context": [],
+  "last_updated": "2026-09-13",
+  "status": "draft"
+}

@@ -1,0 +1,94 @@
+{
+  "principles": [
+    {
+      "id": "P-STAT-001",
+      "name": "多重比较必须校正",
+      "level": "critical",
+      "statement": "多假设同时检验时必须做 FWER/FDR 校正，禁止逐个假设单独解读原始 p 值。",
+      "forbidden_patterns": [
+        "p\\s*[<≤]\\s*0\\.05"
+      ]
+    },
+    {
+      "id": "P-STAT-002",
+      "name": "结论分级",
+      "level": "critical",
+      "statement": "筛选级结论（fold1）不得写入论文主张；论文级结论需 5 折 pooled + 外部终检。",
+      "forbidden_patterns": [
+        "fold1.*PASS.*论文"
+      ]
+    },
+    {
+      "id": "P-HONESTY-001",
+      "name": "不伪造数字",
+      "level": "critical",
+      "statement": "禁止编造 p 值/置信区间/效应量；数字必须与 metrics.csv / 日志一致。",
+      "forbidden_patterns": [
+        "os\\.system\\(\"exit 0\"\\)"
+      ]
+    },
+    {
+      "id": "P-STAT-003",
+      "name": "外部集冻结",
+      "level": "critical",
+      "statement": "模型选择、融合权重与阈值一律由内部验证确定；外部测试集仅做一次性最终复核，禁止反复迭代或微调。",
+      "forbidden_patterns": [
+        "外部.*(微调|伪标签|迭代)"
+      ]
+    },
+    {
+      "id": "P-STAT-004",
+      "name": "不确定性报告",
+      "level": "critical",
+      "statement": "医学影像结果必须报告 95% CI（bootstrap）、显著性检验（DeLong/配对）与患者级划分说明。",
+      "forbidden_patterns": [
+        "AUC.*(无|没有).*(CI|置信)"
+      ]
+    },
+    {
+      "id": "P-STAT-005",
+      "name": "病例级划分防泄漏",
+      "level": "critical",
+      "statement": "同一患者多幅图像必须按 case_id 分组划分，禁止同一病例跨训练/验证/测试集。",
+      "forbidden_patterns": [
+        "同.*病例.*(训练|验证|测试).*同时"
+      ]
+    },
+    {
+      "id": "P-METHOD-001",
+      "name": "消融单因素",
+      "level": "critical",
+      "statement": "消融实验每次只改变单一因素；公共模块（解码器/辅助头/损失）在各组保持一致，禁止混杂归因。",
+      "forbidden_patterns": [
+        "消融.*同时.*(开关|关闭|打开)"
+      ]
+    },
+    {
+      "id": "P-METHOD-002",
+      "name": "训练-推理输入对齐",
+      "level": "critical",
+      "statement": "训练与推理必须使用同一来源的输入（如分割用预测 mask 而非 GT mask）；分布不一致时须显式对齐并披露。",
+      "forbidden_patterns": [
+        "训练.*真值.*推理.*预测"
+      ]
+    },
+    {
+      "id": "P-COMPLIANCE-001",
+      "name": "数据许可核验",
+      "level": "critical",
+      "statement": "使用公开数据集前必须在官方页面核验版本、许可与 DOI；论文中写明数据声明与引用，禁止使用来源不明的重打包版本。",
+      "forbidden_patterns": [
+        "数据集.*(Kaggle|百度网盘|镜像|重打包)"
+      ]
+    },
+    {
+      "id": "P-PROCESS-001",
+      "name": "实验结论分级",
+      "level": "critical",
+      "statement": "区分筛选（screening/fold1/短预算）与正式结论；筛选结果不得写入论文主张，正式结论需完整预算、多种子与独立验证。",
+      "forbidden_patterns": [
+        "筛选.*(SOTA|最优|显著)"
+      ]
+    }
+  ]
+}

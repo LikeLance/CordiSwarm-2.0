@@ -1,0 +1,24 @@
+{
+  "id": "NP021",
+  "title": "创新层级定级 L0-L3：先定级再立项，模块缝合为默认禁区",
+  "category": "idea",
+  "severity": "major",
+  "error_signature": [],
+  "rec_approach": "立项第一步查 references/innovation-methods.md『创新层级总览』给候选定级再选通道：L3 问题定义迁移（最高，需统一效用函数+实例覆盖率+每条因果链可证伪）；L2 框架缝合（一等通道，整篇 idea 搬入宿主机制族，走 conception runbook E 节护栏 G1-G8）；L1=机制迁移/失败驱动/约束反转/信号合成/权衡反转/槽位填充；L0 模块缝合=默认禁区，仅当故事与证据优势明确且在 E.10 对比表证明才可立项。定级同时兑现到创新的四问续审",
+  "forbid": [
+    "跳过定级直接拼装 L0 模块缝合立文章",
+    "L2 不做宿主缺口配对/撞车检索就照搬 donor",
+    "约束反转类把删去约束后机制仍成立的装饰性约束当卖点"
+  ],
+  "principles": [],
+  "verification_cmd": "python scripts/scan_arxiv.py --query 'all:\"<宿主机制>\" AND all:\"<目标域>\"' --out .neural-paper/scan.txt 做 E.9/A.9 撞车检索确认定级可用；再跑 python scripts/c1_score.py c1_candidates.json 过关",
+  "rec_command": "python scripts/scan_arxiv.py --query 'all:\"<主题>\"' --query 'abs:\"<机制>\" AND cat:cs.CV' --out .neural-paper/scan.txt",
+  "forbid_reason": "模块缝合动机难写、难 work、审稿审美疲劳",
+  "forbid_consequence": "近重复论文 -> 审稿审美拒绝项 / 新颖性不足",
+  "fallback_approach": "consult innovation-methods.md 层级总览与各条目典型失败",
+  "fallback_command": "grep 层级总览 references/innovation-methods.md",
+  "source_event": "LesioNeXt / ContextMamba 框架缝合实例",
+  "last_updated": "2026-08-28",
+  "status": "formal",
+  "ktype": "idea"
+}

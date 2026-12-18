@@ -1,0 +1,18 @@
+{
+  "id": "R009",
+  "title": "外部数据集注册与冻结评估清单（多队列统一协议）",
+  "stage": "validation",
+  "topics": [
+    "external",
+    "dataset",
+    "registry",
+    "evaluation",
+    "frozen"
+  ],
+  "metrics": [
+    "auc",
+    "ci"
+  ],
+  "adapted": true,
+  "source": "本机 Codex 会话 019fd762（BUS-UCLM/BUSI-WHU/TCIA BrEaST/UDIAT/OASBUD 注册 + eval_external_bus）"
+}

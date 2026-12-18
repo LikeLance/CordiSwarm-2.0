@@ -1,0 +1,24 @@
+{
+  "id": "DRAFT-007",
+  "title": "结构对比混入集成/ROI/门控口径",
+  "category": "statistics",
+  "severity": "major",
+  "error_signature": [
+    "主线",
+    "ensemble",
+    "stacking",
+    "混进",
+    "口径"
+  ],
+  "root_cause": "主线/ensemble/stacking/门控把结构增益与后处理增益混在一起，无法说明网络结构本身贡献",
+  "behavioral_root_cause": "汇总表里不加区分地混排各类方案",
+  "rec_approach": "对比报告分三类：内部完整 k-fold 单模型、外部单模型/TTA、主线/改进型集成方案；明确各自口径并去重历史 recheck",
+  "forbid": [
+    "用主线集成结果冒充单模型结构性能",
+    "把历史 recheck 重复条目当作独立证据"
+  ],
+  "principles": [],
+  "prescan_pattern": "",
+  "last_updated": "2026-08-27",
+  "status": "draft"
+}

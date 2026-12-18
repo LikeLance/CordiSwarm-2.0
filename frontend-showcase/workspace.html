@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#080b0d">
+    <title>CordiSwarm · 任务工作台</title>
+    <link rel="stylesheet" href="assets/styles.css">
+    <script>document.documentElement.classList.add('js');</script>
+  </head>
+  <body data-page="workspace">
+    <noscript><p class="noscript-note">当前浏览器已禁用 JavaScript：页面内容可正常阅读，导航、筛选与搜索等交互功能不可用。</p></noscript>
+    <aside class="sidebar" data-sidebar></aside>
+    <header class="topbar" data-topbar></header>
+    <main class="main">
+      <section class="page-heading reveal">
+        <div><p class="eyebrow">Mission control</p><h1>任务工作台</h1><p>把一个科研目标拆成可观测的协作图，每个节点都保留角色、证据、产物和下一步动作。</p></div>
+        <div class="heading-actions">
+          <button class="secondary-button" type="button" data-toast="检查点已保存"><span data-icon="file"></span>保存检查点</button>
+          <button class="primary-button" type="button" data-run-toggle data-state="running"><span data-icon="pause"></span><span>暂停运行</span></button>
+        </div>
+      </section>
+
+      <section class="workspace-shell">
+        <aside class="panel mission-queue reveal">
+          <header class="panel-header"><div class="panel-heading"><h2>任务队列</h2><p>3 个活跃项目</p></div><button class="icon-button" type="button" aria-label="新建任务" data-toast="新任务草稿已创建"><span data-icon="plus"></span></button></header>
+          <div class="queue-tabs"><button class="segment is-active" type="button">活跃</button><button class="segment" type="button">全部</button></div>
+          <div class="queue-list">
+            <button class="queue-item is-active" type="button"><span class="queue-index">01</span><span class="queue-copy"><strong>卫星影像变化检测</strong><small>6/8 节点 · 运行中</small><span class="queue-progress"><span style="width:76%;--tone:var(--mint)"></span></span></span></button>
+            <button class="queue-item" type="button" data-toast="已切换到医学影像任务"><span class="queue-index">02</span><span class="queue-copy"><strong>医学影像统计报告</strong><small>8/8 节点 · 已收敛</small><span class="queue-progress"><span style="width:100%;--tone:var(--sky)"></span></span></span></button>
+            <button class="queue-item" type="button" data-toast="已切换到低照度复现任务"><span class="queue-index">03</span><span class="queue-copy"><strong>低照度基线复现</strong><small>3/7 节点 · 待确认</small><span class="queue-progress"><span style="width:43%;--tone:var(--amber)"></span></span></span></button>
+          </div>
+          <div class="queue-footer">队列容量 3 / 12<br>下一调度窗口：18 秒</div>
+        </aside>
+
+        <article class="panel mission-stage reveal">
+          <div class="mission-toolbar">
+            <div class="mission-state"><span class="pulse-dot"></span><strong data-workspace-state>正在运行</strong><span class="tag">RUN-024</span></div>
+            <div class="speed-control" aria-label="执行速度"><button type="button" data-speed>0.5x</button><button class="is-active" type="button" data-speed>1x</button><button type="button" data-speed>2x</button></div>
+          </div>
+          <div class="graph-stage" aria-label="任务执行拓扑">
+            <svg class="graph-lines" viewBox="0 0 700 500" preserveAspectRatio="none" aria-hidden="true"><path d="M105 75 C190 75 205 75 285 75 M415 75 C505 75 510 75 600 75 M105 115 C105 190 170 210 210 245 M350 115 C350 175 290 205 250 245 M600 115 C600 190 530 210 490 245 M250 285 C260 365 330 390 350 420 M490 285 C475 360 405 390 350 420"/></svg>
+            <button class="task-node node-a" style="--tone:var(--sky)" type="button" data-task-node data-title="证据检索" data-role="Explorer-01" data-status="已完成" data-tone="sky" data-copy="检索多时相遥感变化检测的近期方法、公开数据集与可复现实验配置。" data-output="42 papers indexed | 7 baselines selected | Evidence score: 0.93"><span class="task-node-icon"><span data-icon="search"></span></span><span class="task-node-copy"><strong>证据检索</strong><small>EXPLORER-01</small></span><span class="node-state"><span>42 篇</span><i></i></span></button>
+            <button class="task-node node-b is-selected" style="--tone:var(--mint)" type="button" data-task-node data-title="基线训练" data-role="Worker-03" data-status="运行中" data-tone="mint" data-copy="训练 BIT、ChangeFormer 与当前候选结构，固定数据切分并记录每轮可复现参数。" data-output="epoch 68 / 90 | val_F1: 0.9174 | eta: 00:18:42"><span class="task-node-icon"><span data-icon="cpu"></span></span><span class="task-node-copy"><strong>基线训练</strong><small>WORKER-03</small></span><span class="node-state"><span>76%</span><i></i></span></button>
+            <button class="task-node node-c" style="--tone:var(--amber)" type="button" data-task-node data-title="独立复核" data-role="Reviewer-01" data-status="等待中" data-tone="amber" data-copy="对研究假设、数据泄漏风险和对照设计执行独立五步审查。" data-output="waiting for training artifacts | queue position: 1 | review SLA: 12m"><span class="task-node-icon"><span data-icon="check"></span></span><span class="task-node-copy"><strong>独立复核</strong><small>REVIEWER-01</small></span><span class="node-state"><span>等待产物</span><i></i></span></button>
+            <button class="task-node node-d" style="--tone:var(--violet)" type="button" data-task-node data-title="消融矩阵" data-role="Worker-05" data-status="运行中" data-tone="mint" data-copy="逐项关闭时序融合、边界损失与多尺度解码器，建立可解释的增益矩阵。" data-output="9 / 12 variants complete | GPU utilization: 91% | No invalid runs"><span class="task-node-icon"><span data-icon="grid"></span></span><span class="task-node-copy"><strong>消融矩阵</strong><small>WORKER-05</small></span><span class="node-state"><span>9 / 12</span><i></i></span></button>
+            <button class="task-node node-e" style="--tone:var(--rose)" type="button" data-task-node data-title="质量门禁" data-role="Validator-02" data-status="待复核" data-tone="rose" data-copy="验证指标完整性、可复现种子、统计显著性和产物归属。" data-output="schema: passed | reproducibility: passed | statistics: pending"><span class="task-node-icon"><span data-icon="alert"></span></span><span class="task-node-copy"><strong>质量门禁</strong><small>VALIDATOR-02</small></span><span class="node-state"><span>3 / 4</span><i></i></span></button>
+            <button class="task-node node-f" style="--tone:var(--mint)" type="button" data-task-node data-title="结果汇合" data-role="Orchestrator" data-status="排队中" data-tone="sky" data-copy="合并验证通过的实验、审查意见与经验条目，生成最终运行摘要。" data-output="dependencies: 2 remaining | artifacts ready: 14 | status: queued"><span class="task-node-icon"><span data-icon="branch"></span></span><span class="task-node-copy"><strong>结果汇合</strong><small>ORCHESTRATOR</small></span><span class="node-state"><span>2 个依赖</span><i></i></span></button>
+          </div>
+          <footer class="stage-footer"><small>最后同步 12 秒前 · 14 个产物 · 0 个阻塞异常</small><div class="filter-group"><button class="ghost-button" type="button" data-toast="画布已适配当前视口">适配视图</button><button class="ghost-button" type="button" data-toast="执行日志已打开">查看日志</button></div></footer>
+        </article>
+
+        <aside class="panel mission-inspector reveal">
+          <header class="panel-header"><div class="panel-heading"><h2>节点详情</h2><p data-inspector-role>Worker-03</p></div><span class="status-pill mint" data-inspector-status>运行中</span></header>
+          <div class="inspector-scroll">
+            <div><span class="inspector-label">Selected node</span><h2 class="inspector-title" data-inspector-title>基线训练</h2><p style="color:var(--ink-3);font-size:9px" data-inspector-copy>训练 BIT、ChangeFormer 与当前候选结构，固定数据切分并记录每轮可复现参数。</p></div>
+            <div class="inspector-block"><span class="inspector-label">Metrics</span><div class="inspector-grid"><div><small>进度</small><strong>76%</strong></div><div><small>耗时</small><strong>1h 42m</strong></div><div><small>GPU</small><strong>91%</strong></div><div><small>重试</small><strong>0</strong></div></div></div>
+            <div class="inspector-block"><span class="inspector-label">Live output</span><pre class="code-output" data-inspector-output>epoch 68 / 90
+val_F1: 0.9174
+eta: 00:18:42</pre></div>
+            <div class="inspector-block"><span class="inspector-label">Artifacts</span><button class="secondary-button" type="button" data-copy="artifacts/train-report.json"><span data-icon="copy"></span>train-report.json</button></div>
+          </div>
+        </aside>
+      </section>
+    </main>
+    <script src="assets/app.js"></script>
+  </body>
+</html>

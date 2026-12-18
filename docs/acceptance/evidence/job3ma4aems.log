@@ -1,0 +1,5 @@
+[2026-12-18T02:10:12.644Z] [identity] job3ma4aems-mxscp89w-2ybf
+[2026-12-18T02:10:12.645Z] [start] node lookup.mjs
+[2026-12-18T02:10:12.652Z] [identity] job3ma4aems-mxscp89w-2ybf pid=52556
+[2026-12-18T02:10:12.735Z] [stdout] unique queries 2000 hits 1600 ms 1.135900000000003
+[2026-12-18T02:10:12.737Z] [exit] code=0 signal=null
