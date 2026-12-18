@@ -1,0 +1,197 @@
+{
+  "scenario": "swarm-closed-loop+pipeline-inference",
+  "generated_at": "eval:0xdc8d8dd8",
+  "seed": 20261007,
+  "dimension_count": 5,
+  "dimensions": [
+    "correctness",
+    "reliability",
+    "consistency",
+    "resource",
+    "roi"
+  ],
+  "suite": {
+    "total_cases": 12,
+    "total_runs": 12,
+    "composite": 0.7961509955298396
+  },
+  "five_dim": {
+    "correctness": 1,
+    "reliability": 1,
+    "consistency": 0.7569444444444445,
+    "resource": 0.6666666666666669,
+    "roi": 0.4130466443158649
+  },
+  "spearman_oracle": {
+    "rho": 0.828571,
+    "n": 6,
+    "oracle": "gold-oracle-rubric"
+  },
+  "attribution": [
+    {
+      "ref": "tools:param-order",
+      "layer": "tools",
+      "delta": 1.589831,
+      "share": 0.395981
+    },
+    {
+      "ref": "context:window",
+      "layer": "context",
+      "delta": 1.051455,
+      "share": 0.261887
+    },
+    {
+      "ref": "skill:recipe-weights",
+      "layer": "skill",
+      "delta": 0.538333,
+      "share": 0.134083
+    },
+    {
+      "ref": "orchestration:plan-order",
+      "layer": "orchestration",
+      "delta": 0.530714,
+      "share": 0.132186
+    },
+    {
+      "ref": "prompt:constraint-clarity",
+      "layer": "prompt",
+      "delta": 0.304583,
+      "share": 0.075863
+    }
+  ],
+  "component_identification": {
+    "accuracy": 1
+  },
+  "root_attribution": {
+    "accuracy": 1
+  },
+  "drift": {
+    "total": 28,
+    "accuracy": 1,
+    "false_positive_rate": 0,
+    "confusion": {
+      "hallucination": {
+        "hallucination": 6
+      },
+      "orchestration-shift": {
+        "orchestration-shift": 6
+      },
+      "param-missing": {
+        "param-missing": 4
+      },
+      "tool-order-error": {
+        "tool-order-error": 4
+      },
+      "none": {
+        "none": 8
+      }
+    }
+  },
+  "evolution": {
+    "rounds": 4,
+    "quality_series": [
+      0.47199129871246737,
+      0.5992688792849263,
+      0.6941817494980936,
+      0.7961509955298396
+    ],
+    "improve_pct": 68.679168,
+    "cv": 0,
+    "no_regression": true
+  },
+  "repeats": {
+    "count": 5,
+    "composite_cv": 0
+  },
+  "manual_effort": {
+    "baseline_manual_steps": 36,
+    "manual_steps": 0,
+    "reduction_pct": 1
+  },
+  "cases": [
+    {
+      "case_id": "evalcase:swarm-closed-loop:0",
+      "scenario": "swarm-closed-loop",
+      "kind": "clean",
+      "passed": true,
+      "composite": 0.828571
+    },
+    {
+      "case_id": "evalcase:swarm-closed-loop:1",
+      "scenario": "swarm-closed-loop",
+      "kind": "clean",
+      "passed": true,
+      "composite": 0.786786
+    },
+    {
+      "case_id": "evalcase:swarm-closed-loop:2",
+      "scenario": "swarm-closed-loop",
+      "kind": "defective",
+      "passed": true,
+      "composite": 0.780833
+    },
+    {
+      "case_id": "evalcase:swarm-closed-loop:3",
+      "scenario": "swarm-closed-loop",
+      "kind": "defective",
+      "passed": true,
+      "composite": 0.8175
+    },
+    {
+      "case_id": "evalcase:swarm-closed-loop:4",
+      "scenario": "swarm-closed-loop",
+      "kind": "adversarial",
+      "passed": true,
+      "composite": 0.811667
+    },
+    {
+      "case_id": "evalcase:swarm-closed-loop:5",
+      "scenario": "swarm-closed-loop",
+      "kind": "defective",
+      "passed": true,
+      "composite": 0.773214
+    },
+    {
+      "case_id": "evalcase:pipeline-inference:0",
+      "scenario": "pipeline-inference",
+      "kind": "clean",
+      "passed": true,
+      "composite": 0.7925
+    },
+    {
+      "case_id": "evalcase:pipeline-inference:1",
+      "scenario": "pipeline-inference",
+      "kind": "clean",
+      "passed": true,
+      "composite": 0.813971
+    },
+    {
+      "case_id": "evalcase:pipeline-inference:2",
+      "scenario": "pipeline-inference",
+      "kind": "defective",
+      "passed": true,
+      "composite": 0.807759
+    },
+    {
+      "case_id": "evalcase:pipeline-inference:3",
+      "scenario": "pipeline-inference",
+      "kind": "defective",
+      "passed": true,
+      "composite": 0.780833
+    },
+    {
+      "case_id": "evalcase:pipeline-inference:4",
+      "scenario": "pipeline-inference",
+      "kind": "adversarial",
+      "passed": true,
+      "composite": 0.789919
+    },
+    {
+      "case_id": "evalcase:pipeline-inference:5",
+      "scenario": "pipeline-inference",
+      "kind": "adversarial",
+      "passed": true,
+      "composite": 0.770259
+    }
+  ]
+}

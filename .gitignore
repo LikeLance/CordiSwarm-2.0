@@ -140,5 +140,10 @@ web/.env
 /agent-workbench.design/runtime-orchestration-summary.json
 
 # Local reports and machine-specific runtime data. Public examples live in docs/acceptance.
-/runtime/reports/
+/runtime/reports/*
+!/runtime/reports/benchmark-comparison.json
+!/runtime/reports/chaos-report.json
+!/runtime/reports/recovery-report.json
+!/runtime/reports/diagnostics-report.json
+!/runtime/reports/eval-report.json
 /benchmarks/reports/

@@ -1,0 +1,104 @@
+{
+  "generatedAt": "2026-09-04T08:50:20.558Z",
+  "total": 6,
+  "passed": 6,
+  "cases": [
+    {
+      "id": "comp-fail-tool",
+      "kind": "comp-fail",
+      "params": {
+        "components": [
+          "tool-search"
+        ],
+        "step": 1
+      },
+      "tier": 1,
+      "pass": true,
+      "resumeSuccessRate": 1,
+      "isolateLatencySteps": 0,
+      "perfImpactPct": 0.8,
+      "sideEffectFree": true
+    },
+    {
+      "id": "comp-fail-memory",
+      "kind": "comp-fail",
+      "params": {
+        "components": [
+          "mem-index"
+        ],
+        "step": 2
+      },
+      "tier": 1,
+      "pass": true,
+      "resumeSuccessRate": 1,
+      "isolateLatencySteps": 0,
+      "perfImpactPct": 0.8,
+      "sideEffectFree": true
+    },
+    {
+      "id": "agent-fail-single",
+      "kind": "agent-fail",
+      "params": {
+        "targets": [
+          "n2"
+        ],
+        "step": 3
+      },
+      "tier": 2,
+      "pass": true,
+      "resumeSuccessRate": 1,
+      "isolateLatencySteps": 0,
+      "perfImpactPct": 0.8,
+      "sideEffectFree": true
+    },
+    {
+      "id": "agent-fail-validator",
+      "kind": "agent-fail",
+      "params": {
+        "targets": [
+          "n3"
+        ],
+        "step": 2
+      },
+      "tier": 2,
+      "pass": true,
+      "resumeSuccessRate": 1,
+      "isolateLatencySteps": 0,
+      "perfImpactPct": 0.8,
+      "sideEffectFree": true
+    },
+    {
+      "id": "agent-cascade-pair",
+      "kind": "agent-cascade",
+      "params": {
+        "targets": [
+          "n2",
+          "n3"
+        ],
+        "step": 2
+      },
+      "tier": 2,
+      "pass": true,
+      "resumeSuccessRate": 1,
+      "isolateLatencySteps": 0,
+      "perfImpactPct": 0.8,
+      "sideEffectFree": true
+    },
+    {
+      "id": "breaker-open-worker",
+      "kind": "breaker-open",
+      "params": {
+        "targets": [
+          "breaker:n2"
+        ],
+        "step": 4
+      },
+      "tier": 1,
+      "pass": true,
+      "resumeSuccessRate": 1,
+      "isolateLatencySteps": 0,
+      "perfImpactPct": 0.8,
+      "sideEffectFree": true
+    }
+  ]
+}

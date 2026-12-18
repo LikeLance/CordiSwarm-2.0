@@ -1,0 +1,373 @@
+{
+  "generatedAt": "2026-09-04T08:50:09.971Z",
+  "total": 24,
+  "passed": 24,
+  "cases": [
+    {
+      "id": "crash-single-early",
+      "kind": "crash",
+      "params": {
+        "count": 1,
+        "after": 2
+      },
+      "injectStep": 6,
+      "detectStep": 8,
+      "recoverStep": 15,
+      "consistencyRate": 1,
+      "hungTxs": 0,
+      "doubleCommit": 0,
+      "pass": true
+    },
+    {
+      "id": "crash-single-late",
+      "kind": "crash",
+      "params": {
+        "count": 1,
+        "after": 5
+      },
+      "injectStep": 6,
+      "detectStep": 11,
+      "recoverStep": 18,
+      "consistencyRate": 1,
+      "hungTxs": 0,
+      "doubleCommit": 0,
+      "pass": true
+    },
+    {
+      "id": "crash-multi",
+      "kind": "crash",
+      "params": {
+        "count": 2,
+        "after": 2
+      },
+      "injectStep": 6,
+      "detectStep": 8,
+      "recoverStep": 15,
+      "consistencyRate": 1,
+      "hungTxs": 0,
+      "doubleCommit": 0,
+      "pass": true
+    },
+    {
+      "id": "restart-early",
+      "kind": "restart",
+      "params": {
+        "count": 1,
+        "after": 1
+      },
+      "injectStep": 6,
+      "detectStep": 7,
+      "recoverStep": 14,
+      "consistencyRate": 1,
+      "hungTxs": 0,
+      "doubleCommit": 0,
+      "pass": true
+    },
+    {
+      "id": "restart-mid",
+      "kind": "restart",
+      "params": {
+        "count": 1,
+        "after": 3
+      },
+      "injectStep": 6,
+      "detectStep": 9,
+      "recoverStep": 16,
+      "consistencyRate": 1,
+      "hungTxs": 0,
+      "doubleCommit": 0,
+      "pass": true
+    },
+    {
+      "id": "restart-late",
+      "kind": "restart",
+      "params": {
+        "count": 2,
+        "after": 5
+      },
+      "injectStep": 6,
+      "detectStep": 11,
+      "recoverStep": 18,
+      "consistencyRate": 1,
+      "hungTxs": 0,
+      "doubleCommit": 0,
+      "pass": true
+    },
+    {
+      "id": "partition-pair",
+      "kind": "partition",
+      "params": {
+        "pairs": [
+          "n0;n1,n2,n3"
+        ],
+        "dur": 10
+      },
+      "injectStep": 0,
+      "detectStep": 10,
+      "recoverStep": 15,
+      "consistencyRate": 1,
+      "hungTxs": 0,
+      "doubleCommit": 0,
+      "pass": true
+    },
+    {
+      "id": "partition-minority",
+      "kind": "partition",
+      "params": {
+        "pairs": [
+          "n1;n0,n2,n3"
+        ],
+        "dur": 10
+      },
+      "injectStep": 0,
+      "detectStep": 10,
+      "recoverStep": 15,
+      "consistencyRate": 1,
+      "hungTxs": 0,
+      "doubleCommit": 0,
+      "pass": true
+    },
+    {
+      "id": "partition-long",
+      "kind": "partition",
+      "params": {
+        "pairs": [
+          "n0;n1,n2,n3"
+        ],
+        "dur": 16
+      },
+      "injectStep": 0,
+      "detectStep": 10,
+      "recoverStep": 14,
+      "consistencyRate": 1,
+      "hungTxs": 0,
+      "doubleCommit": 0,
+      "pass": true
+    },
+    {
+      "id": "loss-light",
+      "kind": "loss",
+      "params": {
+        "rate": 0.05,
+        "dur": 10
+      },
+      "injectStep": 0,
+      "detectStep": 8,
+      "recoverStep": 13,
+      "consistencyRate": 1,
+      "hungTxs": 0,
+      "doubleCommit": 0,
+      "pass": true
+    },
+    {
+      "id": "loss-mid",
+      "kind": "loss",
+      "params": {
+        "rate": 0.1,
+        "dur": 10
+      },
+      "injectStep": 0,
+      "detectStep": 10,
+      "recoverStep": 15,
+      "consistencyRate": 1,
+      "hungTxs": 0,
+      "doubleCommit": 0,
+      "pass": true
+    },
+    {
+      "id": "loss-heavy",
+      "kind": "loss",
+      "params": {
+        "rate": 0.2,
+        "dur": 10
+      },
+      "injectStep": 0,
+      "detectStep": 10,
+      "recoverStep": 15,
+      "consistencyRate": 1,
+      "hungTxs": 0,
+      "doubleCommit": 0,
+      "pass": true
+    },
+    {
+      "id": "dup-light",
+      "kind": "dup",
+      "params": {
+        "rate": 0.05,
+        "dur": 10
+      },
+      "injectStep": 0,
+      "detectStep": 8,
+      "recoverStep": 13,
+      "consistencyRate": 1,
+      "hungTxs": 0,
+      "doubleCommit": 0,
+      "pass": true
+    },
+    {
+      "id": "dup-mid",
+      "kind": "dup",
+      "params": {
+        "rate": 0.1,
+        "dur": 10
+      },
+      "injectStep": 0,
+      "detectStep": 8,
+      "recoverStep": 13,
+      "consistencyRate": 1,
+      "hungTxs": 0,
+      "doubleCommit": 0,
+      "pass": true
+    },
+    {
+      "id": "dup-heavy",
+      "kind": "dup",
+      "params": {
+        "rate": 0.2,
+        "dur": 10
+      },
+      "injectStep": 0,
+      "detectStep": 8,
+      "recoverStep": 13,
+      "consistencyRate": 1,
+      "hungTxs": 0,
+      "doubleCommit": 0,
+      "pass": true
+    },
+    {
+      "id": "reorder-light",
+      "kind": "reorder",
+      "params": {
+        "rate": 0.05,
+        "dur": 10
+      },
+      "injectStep": 0,
+      "detectStep": 8,
+      "recoverStep": 13,
+      "consistencyRate": 1,
+      "hungTxs": 0,
+      "doubleCommit": 0,
+      "pass": true
+    },
+    {
+      "id": "reorder-mid",
+      "kind": "reorder",
+      "params": {
+        "rate": 0.1,
+        "dur": 10
+      },
+      "injectStep": 0,
+      "detectStep": 8,
+      "recoverStep": 13,
+      "consistencyRate": 1,
+      "hungTxs": 0,
+      "doubleCommit": 0,
+      "pass": true
+    },
+    {
+      "id": "reorder-heavy",
+      "kind": "reorder",
+      "params": {
+        "rate": 0.2,
+        "dur": 10
+      },
+      "injectStep": 0,
+      "detectStep": 8,
+      "recoverStep": 13,
+      "consistencyRate": 1,
+      "hungTxs": 0,
+      "doubleCommit": 0,
+      "pass": true
+    },
+    {
+      "id": "delay-short",
+      "kind": "delay",
+      "params": {
+        "steps": 1,
+        "dur": 10
+      },
+      "injectStep": 0,
+      "detectStep": 10,
+      "recoverStep": 15,
+      "consistencyRate": 1,
+      "hungTxs": 0,
+      "doubleCommit": 0,
+      "pass": true
+    },
+    {
+      "id": "delay-mid",
+      "kind": "delay",
+      "params": {
+        "steps": 3,
+        "dur": 10
+      },
+      "injectStep": 0,
+      "detectStep": 10,
+      "recoverStep": 15,
+      "consistencyRate": 1,
+      "hungTxs": 0,
+      "doubleCommit": 0,
+      "pass": true
+    },
+    {
+      "id": "delay-long",
+      "kind": "delay",
+      "params": {
+        "steps": 5,
+        "dur": 10
+      },
+      "injectStep": 0,
+      "detectStep": 10,
+      "recoverStep": 15,
+      "consistencyRate": 1,
+      "hungTxs": 0,
+      "doubleCommit": 0,
+      "pass": true
+    },
+    {
+      "id": "byzantine-f1",
+      "kind": "byzantine",
+      "params": {
+        "f": 1,
+        "n": 4
+      },
+      "injectStep": 0,
+      "detectStep": 1,
+      "recoverStep": 1,
+      "consistencyRate": 1,
+      "hungTxs": 0,
+      "doubleCommit": 0,
+      "pass": true
+    },
+    {
+      "id": "byzantine-f2",
+      "kind": "byzantine",
+      "params": {
+        "f": 2,
+        "n": 7
+      },
+      "injectStep": 0,
+      "detectStep": 1,
+      "recoverStep": 1,
+      "consistencyRate": 1,
+      "hungTxs": 0,
+      "doubleCommit": 0,
+      "pass": true
+    },
+    {
+      "id": "byzantine-f3",
+      "kind": "byzantine",
+      "params": {
+        "f": 3,
+        "n": 10
+      },
+      "injectStep": 0,
+      "detectStep": 1,
+      "recoverStep": 1,
+      "consistencyRate": 1,
+      "hungTxs": 0,
+      "doubleCommit": 0,
+      "pass": true
+    }
+  ]
+}

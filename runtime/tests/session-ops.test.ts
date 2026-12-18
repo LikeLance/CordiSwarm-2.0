@@ -2,7 +2,7 @@
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir } from "node:os";
 import path from "node:path";
 import { loadConfig } from "../src/config.ts";
 import { TEST_API_KEY } from "./helpers/test-values.ts";
@@ -49,7 +49,7 @@ describe("会话行操作插件服务", () => {
   const now = new Date().toISOString();
 
   beforeEach(async () => {
-    dir = mkdtempSync(path.join(tmpdir(), "cordis-session-ops-"));
+    dir = mkdtempSync(path.join(homedir(), "cordis-session-ops-"));
     process.env.SWARM_STORE_DIR = path.join(dir, "store");
     const cfg = loadConfig();
     kernel = new Kernel();
@@ -218,7 +218,7 @@ describe("工作区行操作插件服务", () => {
   let service: AgentSessionService;
 
   beforeEach(async () => {
-    dir = mkdtempSync(path.join(tmpdir(), "cordis-workspace-ops-"));
+    dir = mkdtempSync(path.join(homedir(), "cordis-workspace-ops-"));
     process.env.SWARM_STORE_DIR = path.join(dir, "store");
     const cfg = loadConfig();
     kernel = new Kernel();
@@ -325,7 +325,7 @@ describe("会话行 / 工作区行操作 RPC", () => {
   }
 
   beforeEach(async () => {
-    dir = mkdtempSync(path.join(tmpdir(), "cordis-ops-rpc-"));
+    dir = mkdtempSync(path.join(homedir(), "cordis-ops-rpc-"));
     process.env.SWARM_STORE_DIR = path.join(dir, "store");
     resetResearchServices();
     handle = await startServer({ port: 0, cfg: loadConfig({ deepseekApiKey: TEST_API_KEY }) });
