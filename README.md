@@ -2,13 +2,34 @@
 
 在主会话中讨论问题、批准计划、控制任务。右栏可以同时观察另一个会话的执行进度、成员分工、任务依赖、通信和实验结果。
 
-[Windows 启动入口](./start.bat) · [验收记录](./docs/acceptance/README.md) · [实验对比样例](./docs/acceptance/lookup.md) · [验收文件](./docs/acceptance/)
+## 下载 Windows 桌面版
+
+### [⬇ 下载 CordiSwarm 安装包 · Windows 10 / 11 x64](https://github.com/LikeLance/CordiSwarm-2.0/releases/latest/download/CordiSwarm-Setup-x64.exe)
+
+[查看发布说明与其他版本](https://github.com/LikeLance/CordiSwarm-2.0/releases) · [首次配置截图](./docs/acceptance/model-setup.png) · [从源码启动](#从源码启动)
+
+1. 运行 **CordiSwarm-Setup-x64.exe**，安装完成后从桌面或开始菜单打开 **CordiSwarm**。安装包自带 Node.js 和工作台。如果电脑缺少 Microsoft Edge WebView2，安装时需要联网。
+2. 在「连接你的 AI 模型」中选择 **OpenAI** 或 **DeepSeek**，粘贴自己的 API Key，点击「读取模型」并选择可对话的模型。也可直接填写模型 ID。使用兼容服务时填写 Base URL 和接口协议。使用本机 **Ollama** 时请先启动服务并准备好模型。
+3. 点击「保存并进入工作台」，选择「日常」对话或「科研」创建任务。以后可在「设置 → 供应商 → 快速配置」重新设置。需要运行 Python、GPU 或 LaTeX 实验时，按实验计划准备相应环境。
+
+模型由你选择的服务提供，远程调用可能产生 API 费用。桌面版用当前 Windows 账户加密保存密钥。程序尚未进行代码签名，Windows 可能提示“未知发布者”。请核对下载来源为本仓库的 Releases。
+
+<details>
+<summary>查看首次配置界面、升级与卸载说明</summary>
+
+![首次连接 AI 模型](./docs/acceptance/model-setup.png)
+
+关闭窗口会一并关闭本机服务。升级前请保存工作并退出应用，再运行新版安装包。桌面版使用独立数据目录 <code>%LOCALAPPDATA%\CordiSwarm</code>，会话与工作区位于其中的 <code>store</code> 目录。在 Windows「设置 → 应用」中卸载时保留此目录和加密的密钥。需要移除供应商密钥时，先在「设置 → 供应商」中删除相应配置。
+
+</details>
+
+## 工作台预览
 
 ![CordiSwarm 工作台](./docs/acceptance/01-home.png)
 
 [并行任务与排队](./docs/acceptance/10-parallel.png) · [蜂群协作全图](./docs/acceptance/09-network.png) · [窄屏监控](./docs/acceptance/08-drawer.png)
 
-## 在 Windows 上开始
+## 从源码启动
 
 1. 推荐 Node.js 24 LTS，已在 Windows、Node.js 24.16 环境验证。双击 [start.bat](./start.bat)。首次使用会检查 Runtime 和 Web 依赖，缺失时用 npm 安装。缺少 Web 构建时会自动构建。下载依赖需要联网。
 2. 启动器在服务就绪后打开 [本机工作台](http://127.0.0.1:8123)。保持终端运行，按 Ctrl+C 关闭服务。
@@ -72,6 +93,8 @@
 | `swarm.artifact.read` | 传入 `sessionId` 和 `artifactId`，核对原始内容 |
 
 ## 启动检查和开发
+
+在 Windows x64 上使用 PowerShell 7、Node.js 24 和 .NET Framework 4.8，从 Git 仓库根目录运行 `./desktop/build.ps1` 生成 [Windows 安装包](https://github.com/LikeLance/CordiSwarm-2.0/releases/latest/download/CordiSwarm-Setup-x64.exe)。本机输出路径为 `output/desktop/CordiSwarm-Setup-x64.exe`。安装后可用 `node desktop/smoke.mjs "$env:LOCALAPPDATA\Programs\CordiSwarm"` 在隔离目录验证首次设置、密钥加密、重启和兼容对话接口。此测试需要 Playwright 的 Chromium。
 
 在本项目根目录用 PowerShell 7 运行。若端口被占用，可先设置 `$env:RUNTIME_PORT = '8124'`。不需要自动打开浏览器时设置 `$env:CORDISWARM_NO_BROWSER = '1'`。
 

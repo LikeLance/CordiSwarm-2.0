@@ -236,12 +236,18 @@ function modelIsValid(model: string, provider: ProviderPreset): boolean {
   return true;
 }
 
+export interface ProviderKeyStore {
+  load(): Map<string, string>;
+  save(keys: ReadonlyMap<string, string>): void;
+}
+
 export class LlmProviderManager {
   private readonly cfg: RuntimeConfig;
   private catalog: readonly ProviderPreset[];
   /** 用户自定义供应商（含后端密钥），合并进 catalog 并持久化到 store。 */
   private customProviders: StoredProvider[] = [];
-  private readonly runtimeKeys = new Map<string, string>();
+  private runtimeKeys: Map<string, string>;
+  private readonly keyStore?: ProviderKeyStore;
   /** 会话标识：opencode 中转要求每次请求携带，进程内稳定以保持缓存亲和。 */
   private readonly callSessionId = randomUUID();
   private readonly ollama: OllamaService;
@@ -253,8 +259,10 @@ export class LlmProviderManager {
   /** 全局并发闸门：限制同时在飞的模型请求数，多团队并发时按先到先得排队。 */
   private readonly gate: Semaphore;
 
-  constructor(cfg: RuntimeConfig) {
+  constructor(cfg: RuntimeConfig, keyStore?: ProviderKeyStore) {
     this.cfg = cfg;
+    this.keyStore = keyStore;
+    this.runtimeKeys = keyStore?.load() ?? new Map();
     this.persistFile = path.join(cfg.storeDir, "llm-config.json");
     const saved = this.readPersisted();
     this.customProviders = saved?.customProviders ?? [];
@@ -334,6 +342,13 @@ export class LlmProviderManager {
 
   /** 新增或更新自定义供应商；同 id 覆盖。 */
   upsertProvider(input: StoredProvider): { provider: ProviderPreset; providers: ProviderPreset[]; availablePresets: ProviderPreset[] } {
+    if (this.keyStore) {
+      const previous = this.catalog.find((p) => p.id === input.id);
+      if (input.apiKey || (previous && previous.baseUrl !== input.baseUrl)) {
+        this.updateKey(input.id, input.apiKey);
+      }
+      input = { ...input, apiKey: undefined };
+    }
     const index = this.customProviders.findIndex((provider) => provider.id === input.id);
     if (index >= 0) this.customProviders[index] = input;
     else this.customProviders.push(input);
@@ -347,6 +362,7 @@ export class LlmProviderManager {
   removeProvider(id: string): { providers: ProviderPreset[]; availablePresets: ProviderPreset[] } {
     const index = this.customProviders.findIndex((provider) => provider.id === id);
     if (index < 0) throw new RuntimeError("INVALID_INPUT", `供应商 ${id} 不是自定义供应商，无法删除`);
+    this.updateKey(id);
     this.customProviders.splice(index, 1);
     this.catalog = this.mergedCatalog();
     if (!this.catalog.some((provider) => provider.id === this.selectedId)) {
@@ -356,6 +372,28 @@ export class LlmProviderManager {
     this.writePersisted();
     const payload = this.list();
     return { providers: payload.providers, availablePresets: payload.availablePresets };
+  }
+
+  private updateKey(id: string, key?: string): void {
+    const next = new Map(this.runtimeKeys);
+    if (key) next.set(id, key);
+    else if (!next.delete(id)) return;
+    this.keyStore?.save(next);
+    this.runtimeKeys = next;
+  }
+
+  /** 首次设置时只探测用户填写的地址，不改变当前供应商。 */
+  async previewModels(input: unknown): Promise<{ models: string[]; error?: string }> {
+    const fields = (input ?? {}) as Record<string, unknown>;
+    const baseUrl = optionalString(fields.baseUrl);
+    const apiKey = optionalString(fields.apiKey);
+    const protocol = optionalString(fields.protocol) as LlmProtocol;
+    if (!baseUrl || !isHttpUrl(baseUrl)) return { models: [], error: "请填写完整的 http 或 https 服务地址" };
+    if (!PROVIDER_PROTOCOLS.includes(protocol)) return { models: [], error: "请选择接口协议" };
+    const result = await probeModels({ baseUrl, protocol, apiKey });
+    if (result.ok) return { models: result.models };
+    // 部分兼容服务会在错误正文回显请求内容。
+    return { models: [], error: result.status ? `HTTP ${result.status}，请核对服务地址和 API Key` : "无法连接，请检查服务地址与网络" };
   }
 
   /** 探测供应商 /models：真实请求，返回状态、延迟与模型数。 */
@@ -492,7 +530,7 @@ export class LlmProviderManager {
     if (!protocols.includes(this.selectedProtocol)) this.selectedProtocol = preset.protocol;
     if (typeof opts.model === "string" && opts.model.trim()) this.selectedModel = opts.model.trim();
     else if (providerChanged) this.selectedModel = "";
-    if (typeof opts.apiKey === "string" && opts.apiKey.trim()) this.runtimeKeys.set(opts.provider, opts.apiKey.trim());
+    if (typeof opts.apiKey === "string" && opts.apiKey.trim()) this.updateKey(opts.provider, opts.apiKey.trim());
     if (opts.thinkingEffort !== undefined) this.selectedThinkingEffort = normalizeThinkingEffort(opts.thinkingEffort);
     this.selectedThinkingEffort = effortForModel(this.selectedThinkingEffort, this.model(), preset);
     this.writePersisted();

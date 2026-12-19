@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { onMounted, ref } from 'vue'
+import ModelSetup from './components/settings/ModelSetup.vue'
+import { desktop } from './lib/desktop'
 import WorkbenchShell from './components/WorkbenchShell.vue'
 import SwarmParticles from './components/ui/SwarmParticles.vue'
 import { useWorkbench } from './stores/workbench'
@@ -7,6 +9,11 @@ import { useWorkspace } from './stores/workspace'
 
 const wb = useWorkbench()
 const ws = useWorkspace()
+const setup = ref(desktop && new URLSearchParams(location.search).get('desktop') === 'setup')
+function dismissSetup() {
+  setup.value = false
+  history.replaceState(null, '', '/?desktop=app')
+}
 
 onMounted(() => {
   void wb.init()
@@ -19,4 +26,5 @@ onMounted(() => {
   <SwarmParticles />
   <!-- 单一外壳：左栏工作区会话页、中间会话页、右栏插件；画布与集群是中间区视图 -->
   <WorkbenchShell />
+  <ModelSetup v-if="setup" @close="dismissSetup" />
 </template>

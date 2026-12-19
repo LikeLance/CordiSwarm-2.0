@@ -1,10 +1,12 @@
 <script setup lang="ts">
 /**
  * 供应商配置面板：全字段可自定义。
- * 数据来自 llm.* RPC；保存走 llm.provider.upsert；密钥只进 Runtime 内存。
+ * 数据来自 llm.* RPC，桌面版由 Windows 账户管理密钥。
  */
 import { onMounted, ref } from 'vue';
 import { useLlm } from '../../stores/llm';
+import ModelSetup from './ModelSetup.vue';
+import { desktop } from '../../lib/desktop';
 import type { LlmProtocol, ProviderModel, ProviderPreset } from '../../lib/llm-types';
 
 const ALL_PROTOCOLS: Array<{ value: LlmProtocol; label: string }> = [
@@ -15,6 +17,7 @@ const ALL_PROTOCOLS: Array<{ value: LlmProtocol; label: string }> = [
 ];
 
 const llm = useLlm();
+const setup = ref(false);
 const expandedId = ref<string | null>(null);
 const busy = ref(false);
 const note = ref('');
@@ -392,8 +395,10 @@ onMounted(() => {
 
 <template>
   <div class="pcp-root">
+    <ModelSetup v-if="setup" @close="setup = false" />
     <div class="pcp-toolbar">
       <span class="pcp-count">{{ llm.providers.length }} 个已安装供应商</span>
+      <button v-if="desktop" type="button" class="pcp-btn ghost" @click="setup = true">快速配置</button>
       <button class="pcp-btn primary" type="button" :disabled="busy" @click="createProvider">+ 新增供应商</button>
     </div>
 

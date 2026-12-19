@@ -5,7 +5,7 @@
  *   + ollama.status / ollama.start / ollama.stop
  *   + llm.provider.test / llm.provider.models / llm.provider.upsert / llm.provider.remove；
  * - 服务不可达时保持空状态，页面展示真实连接错误；
- * - 供应商选择由后端持久化（runtime/store/llm-config.json），API Key 不落盘。
+ * - 供应商选择由后端持久化，桌面版密钥交给 Windows 账户加密保存。
  */
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';

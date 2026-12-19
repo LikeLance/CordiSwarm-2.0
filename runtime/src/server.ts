@@ -1030,6 +1030,9 @@ async function route(
     case "llm.provider.models":
       return llm.providerModels(requireString((params ?? {}) as Record<string, unknown>, "id", "llm.provider.models"));
 
+    case "llm.provider.preview":
+      return llm.previewModels(params);
+
     case "llm.chat": {
       const p = (params ?? {}) as { messages?: unknown; temperature?: unknown; maxTokens?: unknown; sessionId?: unknown };
       const messages = parseChatMessages(p.messages);
@@ -1790,6 +1793,7 @@ function serveStatic(cfg: RuntimeConfig, req: import("node:http").IncomingMessag
 /** 启动 RPC 服务器：注册 6 插件（不挂载），监听 127.0.0.1:port，并托管 web/dist。 */
 export async function startServer(opts: {
   port?: number;
+  desktopToken?: string;
   registry?: CapabilityRegistry;
   coordinator?: SwarmCoordinator;
   cfg?: RuntimeConfig;
@@ -1839,6 +1843,11 @@ export async function startServer(opts: {
   const activeStreams = new Set<import("node:http").ServerResponse>();
 
   const server = createServer(async (req, res) => {
+    if (opts.desktopToken && req.headers["x-cordiswarm-desktop"] !== opts.desktopToken) {
+      res.writeHead(403);
+      res.end();
+      return;
+    }
     const pathname = (req.url ?? "/").split("?")[0];
     // 跨源接入：允许 .design / web 前端在开发态访问控制面（生产同源 /rpc 亦兼容）
     const cors = {
