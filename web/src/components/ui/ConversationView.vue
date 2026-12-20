@@ -777,19 +777,27 @@ watch(
               <span v-if="row.message.source?.summary" class="cs-context-summary">{{ row.message.source.summary }}</span>
             </div>
 
-            <div v-else-if="row.kind === 'tool' || row.kind === 'product' || row.kind === 'status'" class="cs-message-row is-flow cs-flow-row" :data-state="row.state">
-              <span v-if="row.kind === 'status'" class="cs-flow-lead"><span class="cs-flow-dot" aria-hidden="true" /></span>
-              <span v-else class="cs-flow-lead"><component :is="row.kind === 'tool' ? APP_ICONS.code : APP_ICONS.book" :size="ICON_SIZE.xs" :stroke-width="ICON_STROKE_WIDTH" aria-hidden="true" /></span>
-              <span v-if="row.kind !== 'status'" class="cs-flow-title">{{ row.kind === 'tool' ? row.message.method : '运行产物' }}</span>
-              <span v-if="row.kind !== 'status'" class="cs-flow-sep" aria-hidden="true" />
-              <span class="cs-flow-summary" :class="{ 'is-mono': row.kind === 'product' }">{{ row.kind === 'tool' ? summarize(row.message.params ?? '') : row.kind === 'product' ? (row.message.file || row.message.text) : summarize(row.message.text) }}</span>
-              <template v-if="row.kind === 'tool' && isApprovalRequired(row.message)">
+            <div v-else-if="row.kind === 'tool' || row.kind === 'product' || row.kind === 'status'" class="cs-message-row is-flow">
+              <details class="cs-flow-details">
+                <summary class="cs-flow-row" :data-state="row.state">
+                  <span v-if="row.kind === 'status'" class="cs-flow-lead"><span class="cs-flow-dot" aria-hidden="true" /></span>
+                  <span v-else class="cs-flow-lead"><component :is="row.kind === 'tool' ? APP_ICONS.code : APP_ICONS.book" :size="ICON_SIZE.xs" :stroke-width="ICON_STROKE_WIDTH" aria-hidden="true" /></span>
+                  <span v-if="row.kind !== 'status'" class="cs-flow-title">{{ row.kind === 'tool' ? row.message.method : '运行产物' }}</span>
+                  <span v-if="row.kind !== 'status'" class="cs-flow-sep" aria-hidden="true" />
+                  <span class="cs-flow-summary" :class="{ 'is-mono': row.kind === 'product' }">{{ row.kind === 'tool' ? summarize(row.message.params ?? '') : row.kind === 'product' ? (row.message.file || row.message.text) : summarize(row.message.text) }}</span>
+                  <component :is="APP_ICONS.chevronDown" class="cs-reasoning-caret" :size="ICON_SIZE.xs" aria-hidden="true" />
+                </summary>
+                <pre v-if="row.kind === 'tool'">{{ row.message.method }}{{ row.message.params ? '\n' + row.message.params : '' }}</pre>
+                <pre v-else-if="row.kind === 'product'">{{ [row.message.file, row.message.text].filter(Boolean).join('\n') }}</pre>
+                <pre v-else>{{ row.message.text }}</pre>
+              </details>
+              <div v-if="row.kind === 'tool' && isApprovalRequired(row.message)" class="cs-flow-approval">
                 <span class="cs-approval-digest">{{ extractDigest(row.message) }}</span>
                 <div class="cs-approval-actions">
                   <button type="button" class="cs-approval-btn is-approve" :disabled="ws.approvalBusy" @click="approveToolCall(row.message)">批准</button>
                   <button type="button" class="cs-approval-btn is-reject" :disabled="ws.approvalBusy" @click="rejectToolCall(row.message)">拒绝</button>
                 </div>
-              </template>
+              </div>
             </div>
 
             <article v-else class="cs-message-row is-assistant cs-assistant-message" :data-streaming="row.running || undefined">
@@ -963,6 +971,12 @@ watch(
 .cs-flow-sep { width: 2px; height: 2px; flex: none; margin: 0 8px; border-radius: 1px; background: var(--color-ink-4); }
 .cs-flow-summary { min-width: 0; flex: 1 1 auto; overflow: hidden; color: var(--color-ink-3); font-size: 13px; line-height: 24px; text-overflow: ellipsis; white-space: nowrap; }
 .cs-flow-summary.is-mono { font-family: var(--font-mono); }
+.cs-flow-row { cursor:pointer; list-style:none; }
+.cs-flow-row::-webkit-details-marker { display:none; }
+.cs-flow-row:hover .cs-flow-summary { color:var(--color-ink-1); }
+.cs-flow-details[open] .cs-reasoning-caret { transform:rotate(180deg); }
+.cs-flow-details pre { white-space:pre-wrap; overflow-wrap:anywhere; max-height:min(42dvh,360px); overflow:auto; margin:5px 0 5px 20px; padding:10px 12px; border:1px solid var(--color-stroke-1); border-radius:10px; background:var(--color-surface-1); color:var(--color-ink-2); font:12px/1.65 var(--font-mono); }
+.cs-flow-approval { display:flex; align-items:center; flex-wrap:wrap; gap:6px; padding:4px 0 2px 18px; overflow-wrap:anywhere; }
 .cs-flow-row[data-state='error'] .cs-flow-summary, .cs-flow-row[data-state='stopped'] .cs-flow-summary { color: var(--color-danger); }
 .cs-approval-digest { color: var(--color-ink-4); font-family: var(--font-mono); font-size: 10px; margin-left: 4px; }
 .cs-approval-actions { display: inline-flex; gap: 4px; margin-left: auto; flex-shrink: 0; }
@@ -1098,7 +1112,7 @@ h5.cs-heading, h6.cs-heading { margin: 16px 0; font-size: 14px; line-height: 24p
 .cs-ctx-item summary, .cs-ctx-card header { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 8px; cursor: pointer; list-style: none; }
 .cs-ctx-item summary::-webkit-details-marker { display: none; }
 .cs-ctx-sum { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-ink-2); font-size: 12px; }
-.cs-ctx-item p, .cs-ctx-card p { margin: 8px 0 0; color: var(--color-ink-3); font-size: 12px; line-height: 1.55; white-space: pre-wrap; }
+.cs-ctx-item p, .cs-ctx-card p { margin: 8px 0 0; color: var(--color-ink-3); font-size: 12px; line-height: 1.55; white-space: pre-wrap; overflow-wrap:anywhere; }
 .cs-ctx-card pre { margin: 8px 0 0; max-height: 180px; overflow: auto; white-space: pre-wrap; color: var(--color-ink-3); font-family: var(--font-mono); font-size: 11px; }
 .cs-ctx-chip { display: inline-flex; padding: 1px 7px; border-radius: 999px; background: var(--color-surface-2); color: var(--color-ink-3); font-size: 11px; }
 .cs-ctx-chip.is-reasoning { color: var(--color-warn, #d97706); }

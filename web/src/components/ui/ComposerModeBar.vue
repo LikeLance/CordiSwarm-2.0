@@ -106,7 +106,7 @@ function chooseApproval(id: PermissionApproval): void {
       >科研</button>
     </div>
 
-    <PopoverMenu label="Agent 预设" :title="ws.agentPresets.find((preset) => preset.id === (ws.sessionPresetId ?? ws.selectedPresetId))?.description ?? 'Agent 预设'">
+    <PopoverMenu label="Agent 预设" :panel-width="420" :title="ws.agentPresets.find((preset) => preset.id === (ws.sessionPresetId ?? ws.selectedPresetId))?.description ?? 'Agent 预设'">
       <template #trigger>
         <component :is="APP_ICONS.brand" :size="ICON_SIZE.xs" :stroke-width="ICON_STROKE_WIDTH" aria-hidden="true" />
         <span>{{ presetName || '预设' }}</span>
@@ -127,7 +127,7 @@ function chooseApproval(id: PermissionApproval): void {
     </PopoverMenu>
 
     <span class="cs-access-chip">
-      <PopoverMenu label="访问模式" :title="sandboxLabel">
+      <PopoverMenu label="访问模式" :title="sandboxLabel" :panel-width="368">
         <template #trigger>
           <component :is="APP_ICONS.settings" :size="ICON_SIZE.xs" :stroke-width="ICON_STROKE_WIDTH" aria-hidden="true" />
           <span>{{ sandboxLabel }}</span>

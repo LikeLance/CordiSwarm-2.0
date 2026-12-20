@@ -208,6 +208,9 @@ try {
   await shot('06-light')
   assert.equal(await page.evaluate(()=>document.documentElement.getAttribute('data-cs-theme')),'light')
   await page.setViewportSize({width:390,height:844})
+  // 从桌面缩到手机尺寸时应先让出主会话，手动打开监控后再检查收起操作。
+  await page.locator('.dock-nav').waitFor({state:'hidden'})
+  await page.getByRole('button',{name:'实时监控',exact:true}).first().click()
   await page.locator('.dock-nav button').last().click()
   await page.getByRole('tab',{name:'对话'}).first().click()
   await shot('07-mobile')

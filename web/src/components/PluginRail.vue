@@ -10,8 +10,6 @@
  * 需要完整视图的面板通过 open-view 事件让外壳在中间区打开对应页面。
  * 本地 kind=custom 的 DSH 面板由 DshPluginHost 渲染 DSH 客户端插件。
  *
- * 标签条按 DSH dock 度量：28px 条高 + 10px 上边距、chip 56–150px × 28px、
- * radius 12px、12.5px 字号；每个 chip 带 20×20 关闭键，条尾带 28×28 新增键。
  * 标签多于可见宽度时横向滚动，并在切换后把当前标签滚入视野。
  */
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
@@ -30,13 +28,14 @@ import PopoverMenu from './ui/PopoverMenu.vue'
 import DshPluginHost from './DshPluginHost.vue'
 import { APP_ICONS, ICON_SIZE, ICON_STROKE_WIDTH } from '../lib/icons'
 
+const props = defineProps<{ embedded?: boolean }>()
 const emit = defineEmits<{ openView: [name: string] }>()
 const plugins = usePlugins()
 const workspace = useWorkspace()
 const wb = useWorkbench()
 /** 折叠态存 workbench store：外壳按同一份几何渲染右栏列宽（44px rail）。 */
 const collapsed = computed({
-  get: () => wb.dockCollapsed,
+  get: () => !props.embedded && wb.dockCollapsed,
   set: (value: boolean) => { wb.setDockCollapsed(value) },
 })
 
@@ -122,6 +121,7 @@ function closePane(pane: DockPane): void {
 
 /** 新增菜单：已在标签条上的面板再次点击回到它，未打开的面板加入标签条。 */
 function choosePane(pane: DockPane): void {
+  dshActive.value = false
   plugins.openPane(pane.id)
 }
 
@@ -199,10 +199,11 @@ function emitOpenView(): void {
       </div>
       <div class="plugin-rail-actions">
         <span v-if="!collapsed" class="plugin-rail-add">
-          <PopoverMenu label="新增 dock 面板" title="新增 dock 面板" align="right">
+          <PopoverMenu label="新增 dock 面板" title="添加或切换插件面板" align="right" :panel-width="332">
             <template #trigger>
               <component :is="APP_ICONS.add" :size="ICON_SIZE.xs" :stroke-width="ICON_STROKE_WIDTH" aria-hidden="true" />
             </template>
+            <span class="cs-menu-label">插件面板 · 勾选项已在右栏打开</span>
             <button
               v-for="pane in catalog"
               :key="pane.id"
@@ -212,7 +213,7 @@ function emitOpenView(): void {
               @click="choosePane(pane)"
             >
               <strong>{{ pane.title }}</strong>
-              <small>{{ plugins.openPaneIds.includes(pane.id) ? '已在右栏打开，点击切换' : (pane.description || '在右栏打开该面板') }}</small>
+              <small v-if="pane.description">{{ pane.description }}</small>
             </button>
             <button
               v-if="dshAvailable"
@@ -222,7 +223,7 @@ function emitOpenView(): void {
               @click="openDshPane"
             >
               <strong>{{ DSH_HOST_PANE.title }}</strong>
-              <small>{{ dshActive ? '已在右栏打开，点击切换' : DSH_HOST_PANE.description }}</small>
+              <small>{{ DSH_HOST_PANE.description }}</small>
             </button>
             <div v-if="plugins.dockBusy && !catalog.length" class="plugin-empty">读取 dock 面板…</div>
             <div v-else-if="plugins.dockError && !catalog.length" class="plugin-empty" role="alert">{{ plugins.dockError }}</div>
@@ -289,20 +290,17 @@ function emitOpenView(): void {
 <style scoped>
 /* 右栏玻璃舱：透明度在 --color-surface-0 变量里，此处只挂模糊层 */
 .plugin-rail { display: flex; min-height: 0; flex-direction: column; border-left: 1px solid var(--color-stroke-1); background: var(--color-surface-0); backdrop-filter: blur(20px) saturate(140%); -webkit-backdrop-filter: blur(20px) saturate(140%); }
-.plugin-rail-head { display: flex; box-sizing: border-box; height: 38px; align-items: center; gap: 8px; overflow: hidden; padding: 10px 6px 0 10px; border-bottom: 1px solid var(--color-stroke-1); }
+.plugin-rail-head { display: flex; flex:none; min-width:0; align-items:center; gap:6px; padding:8px; border-bottom:1px solid var(--color-stroke-1); }
 /* 折叠态：44px rail 只留展开键，面板本体保留挂载（展开即恢复原状态） */
 .plugin-rail.collapsed { width: 44px; min-width: 44px; max-width: 44px; }
 .plugin-rail.collapsed .plugin-rail-head { justify-content: center; gap: 0; padding: 10px 0 0; }
 .plugin-rail.collapsed .plugin-rail-actions { margin-left: 0; }
 .plugin-rail.collapsed .plugin-rail-body { display: none; }
-/* 标签条只占剩余宽度，标签压缩到 72px 后省略号截断，右侧动作键始终完整 */
-.plugin-rail-tabs { display: flex; min-width: 0; flex: 1 1 auto; align-items: center; gap: 4px; overflow-x: auto; scrollbar-width: none; }
-/* 悬停显示细滚动条：窄右栏下图标签溢出时仍有可发现的横向滚动入口 */
-.plugin-rail-tabs:hover { scrollbar-width: thin; }
+.plugin-rail-tabs { display: flex; min-width:0; flex:1 1 auto; align-items:center; gap:4px; overflow-x:auto; scrollbar-width:thin; scrollbar-color:var(--color-stroke-2) transparent; }
 .plugin-rail-tabs::-webkit-scrollbar { height: 4px; }
-.plugin-rail-tabs::-webkit-scrollbar-thumb { background: transparent; border-radius: 4px; }
-.plugin-rail-tabs:hover::-webkit-scrollbar-thumb { background: var(--color-stroke-2); }
-.plugin-rail-tab-slot { position: relative; display: flex; min-width: 56px; max-width: 150px; height: 28px; flex: 0 1 auto; }
+.plugin-rail-tabs::-webkit-scrollbar-thumb { background: var(--color-stroke-2); border-radius:4px; }
+.plugin-rail-tab-slot { position:relative; display:flex; min-width:72px; max-width:180px; height:28px; flex:none; }
+.plugin-rail-tab-slot .plugin-rail-tab { padding-right:26px; }
 .plugin-rail-tab { display: flex; width: 100%; min-width: 0; align-items: center; padding: 0 18px 0 8px; border: 0; border-radius: 12px; background: transparent; color: var(--color-ink-3); cursor: pointer; font-family: var(--font-sans); font-size: 12.5px; }
 .plugin-rail-tab:hover { background: var(--color-surface-2); color: var(--color-ink-1); }
 .plugin-rail-tab.active { background: var(--color-surface-1-solid); color: var(--color-ink-1); font-weight: 550; box-shadow: 0 1px 3px var(--color-shadow); }
@@ -315,8 +313,7 @@ function emitOpenView(): void {
 .plugin-rail-actions button:hover { background: var(--color-surface-2); color: var(--color-ink-1); }
 .plugin-rail-add { display: inline-flex; }
 .plugin-rail-add :deep(.cs-menu-trigger) { display: inline-flex; width: 28px; height: 28px; justify-content: center; padding: 0; border: 0; border-radius: 12px; color: var(--color-ink-3); }
-.plugin-rail-body { display: flex; min-height: 0; flex: 1; flex-direction: column; overflow-y: auto; padding: 6px; }
-.plugin-rail :deep(.cs-menu-panel .plugin-row) { flex-direction: row; align-items: center; gap: 7px; padding: 7px 9px; }
+.plugin-rail-body { display:flex; min-height:0; min-width:0; flex:1; flex-direction:column; overflow:auto; overflow-wrap:anywhere; padding:6px; }
 .plugin-empty { padding: 10px 8px; color: var(--color-ink-3); font-size: 11px; }
 .plugin-panel { margin: 0 0 8px; padding: 8px 9px; border: 1px solid var(--color-stroke-1); border-radius: 10px; background: var(--color-surface-1); }
 .plugin-desc { margin: 0 0 8px; color: var(--color-ink-3); font-size: 11px; line-height: 1.5; }

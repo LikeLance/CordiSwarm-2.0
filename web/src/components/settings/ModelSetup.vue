@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { ArrowRight, Check, ChevronDown, Cpu, KeyRound, LoaderCircle, X } from '@lucide/vue'
 import { rpc } from '../../lib/rpc'
 import { macDesktop } from '../../lib/desktop'
@@ -22,6 +22,17 @@ const base = ref('')
 const protocol = ref('openai-chat')
 const model = ref('')
 const models = ref<string[]>([])
+const picker = ref<HTMLDetailsElement>()
+const query = ref('')
+const available = computed(() => models.value.filter(id => id.toLowerCase().includes(query.value.trim().toLowerCase())))
+function pick(id: string) {
+  model.value = id
+  query.value = ''
+  if (picker.value) {
+    picker.value.open = false
+    picker.value.querySelector('summary')?.focus()
+  }
+}
 const busy = ref('')
 const error = ref('')
 const hint = ref('')
@@ -30,6 +41,7 @@ const ready = computed(() => base.value.trim() && (!needsKey.value || token.valu
 
 function clearResults() {
   error.value = hint.value = ''
+  query.value = ''
   models.value = []
 }
 function choose(option: typeof options[number]) {
@@ -61,6 +73,10 @@ async function discover() {
     }
     models.value = data?.models || []
     if (models.value.length === 1) model.value = models.value[0]!
+    if (models.value.length > 1) {
+      await nextTick()
+      picker.value?.scrollIntoView({block:'nearest'})
+    }
     hint.value = models.value.length ? `已连接 · 读取到 ${models.value.length} 个模型，请选择可对话的模型` : '模型列表为空，可手动填写模型 ID'
   } finally { busy.value = '' }
 }
@@ -119,15 +135,21 @@ onMounted(() => {
         </label>
         <div class="model-row">
           <label><span><Cpu :size="15"/> 模型 ID</span>
-            <input v-model="model" list="cordi-model-list" required placeholder="手动输入或读取模型" autocomplete="off">
-            <datalist id="cordi-model-list"><option v-for="id in models" :key="id" :value="id" /></datalist>
+            <input v-model="model" required placeholder="手动输入或读取模型" autocomplete="off">
           </label>
           <button type="button" :disabled="!ready" @click="discover"><LoaderCircle v-if="busy === 'discover'" class="spin" :size="15"/>读取模型</button>
         </div>
-        <label v-if="models.length > 1" class="select-model">
-          <select v-model="model" aria-label="可用模型"><option value="" disabled>选择模型</option><option v-for="id in models" :key="id" :value="id">{{ id }}</option></select>
-          <ChevronDown :size="14"/>
-        </label>
+        <details v-if="models.length > 1" ref="picker" class="select-model" open>
+          <summary>可用模型 · {{ models.length }}<ChevronDown :size="14"/></summary>
+          <input v-if="models.length > 6" v-model="query" type="search" placeholder="搜索模型" aria-label="搜索可用模型"
+            @keydown.enter.prevent="!$event.isComposing && available.length === 1 && pick(available[0]!)">
+          <div class="model-options">
+            <button v-for="id in available" :key="id" type="button" :aria-pressed="id === model" @click="pick(id)">
+              <span>{{ id }}</span><Check v-if="id === model" :size="15"/>
+            </button>
+            <p v-if="!available.length" role="status">没有匹配的模型，可在上方手动填写 ID。</p>
+          </div>
+        </details>
         <p v-if="error" role="alert">{{ error }}</p>
         <p v-else-if="hint" class="success" role="status"><Check :size="14"/> {{ hint }}</p>
         <p class="note" v-if="local">模型由本机 Ollama 提供，请先在本机准备所需模型。</p>
@@ -162,7 +184,14 @@ label { display:grid; gap:6px; min-width:0; margin-top:13px; font-size:13px; fon
 input, select { width:100%; outline-offset:1px; font-weight:400; }
 input:focus, select:focus { outline:2px solid var(--color-accent); }
 .model-row { align-items:flex-end; } .model-row label { flex:1; }
-.select-model { position:relative; margin-top:7px; } .select-model select { appearance:none; } .select-model svg { position:absolute; right:12px; top:12px; pointer-events:none; }
+.select-model { margin-top:10px; border-radius:12px; border:1px solid var(--color-stroke-2); background:var(--color-surface-0); padding:6px; }
+.select-model summary { display:flex; align-items:center; justify-content:space-between; padding:5px 7px; cursor:pointer; font-size:13px; }
+.select-model summary::-webkit-details-marker { display:none; }
+.select-model[open] summary svg { transform:rotate(180deg); }
+.model-options { max-height:min(25dvh,192px); overflow:auto; margin-top:5px; }
+.model-options button { justify-content:space-between; text-align:left; line-height:1.5; padding:7px 9px; width:100%; height:auto; border-color:transparent; }
+.model-options button span { min-width:0; overflow-wrap:anywhere; white-space:normal; }
+.model-options svg { flex:none; }
 .endpoint,.note,.success,p[role="alert"] { font-size:12px; margin-top:10px; }
 .success { color:var(--color-ok); } p[role="alert"] { color:var(--color-danger); }
 .note { margin:16px 0; color:var(--color-ink-3); }
@@ -170,4 +199,5 @@ footer { justify-content:space-between; border-top:1px solid var(--color-stroke-
 .start,.start:hover { color:var(--color-on-accent); background:var(--color-accent); border-color:transparent; padding:0 17px; }
 .spin { animation:turn 1s linear infinite; } @keyframes turn { to { transform:rotate(360deg); } }
 @media (max-width:450px) { form { padding:18px; } .choices { grid-template-columns:1fr 1fr; } }
+@media (max-width:360px) { footer {flex-wrap:wrap} .start {flex:1;white-space:nowrap} .model-row {align-items:stretch;flex-direction:column} }
 </style>

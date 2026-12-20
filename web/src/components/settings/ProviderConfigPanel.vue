@@ -3,7 +3,8 @@
  * 供应商配置面板：全字段可自定义。
  * 数据来自 llm.* RPC，桌面版由操作系统管理密钥。
  */
-import { onMounted, ref } from 'vue';
+import { nextTick, onMounted, ref, watch } from 'vue';
+import { ChevronDown, Cloud, HardDrive, Copy, Pencil, Trash2, Search } from '@lucide/vue';
 import { useLlm } from '../../stores/llm';
 import ModelSetup from './ModelSetup.vue';
 import { desktop } from '../../lib/desktop';
@@ -18,14 +19,32 @@ const ALL_PROTOCOLS: Array<{ value: LlmProtocol; label: string }> = [
 
 const llm = useLlm();
 const setup = ref(false);
+const root = ref<HTMLElement>()
+const modelQuery = ref('')
 const expandedId = ref<string | null>(null);
 const busy = ref(false);
+watch(expandedId, async (id) => {
+  modelQuery.value = ''
+  if (!id) return
+  await nextTick()
+  const card = root.value?.querySelector<HTMLElement>('.pcp-card.open')
+  const list = card?.closest<HTMLElement>('.cs-settings-options')
+  if (!list || !card) return
+  const offset = card.getBoundingClientRect().top - list.getBoundingClientRect().top
+  if (offset < 0 || offset > list.clientHeight * 0.25) list.scrollTop += offset - 10
+})
+
 const note = ref('');
 const showKey = ref(false);
 const probeNote = ref('');
 const newModelId = ref('');
 const editingModelId = ref<string | null>(null);
 const apiKeyInput = ref('');
+watch(editingModelId, async (id) => {
+  if (!id) return
+  await nextTick()
+  root.value?.querySelector<HTMLElement>('.pcp-model-editor')?.scrollIntoView?.({ block: 'nearest' })
+})
 const renameDraft = ref('');
 const showAddPicker = ref(false);
 const form = ref({
@@ -394,10 +413,10 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="pcp-root">
+  <div ref="root" class="pcp-root">
     <ModelSetup v-if="setup" @close="setup = false" />
     <div class="pcp-toolbar">
-      <span class="pcp-count">{{ llm.providers.length }} 个已安装供应商</span>
+      <span class="pcp-count">{{ llm.providers.length }} 个供应商</span>
       <button v-if="desktop" type="button" class="pcp-btn ghost" @click="setup = true">快速配置</button>
       <button class="pcp-btn primary" type="button" :disabled="busy" @click="createProvider">+ 新增供应商</button>
     </div>
@@ -435,6 +454,7 @@ onMounted(() => {
       :class="{ open: expandedId === preset.id, active: preset.id === llm.selected }"
     >
       <button class="pcp-card-head" type="button" :aria-expanded="expandedId === preset.id" @click="toggleExpand(preset)">
+        <span class="pcp-service-icon"><component :is="preset.kind === 'local' ? HardDrive : Cloud" :size="17" /></span>
         <div class="pcp-card-title">
           <strong>{{ preset.name }}</strong>
           <small>{{ preset.id }} · {{ ALL_PROTOCOLS.find(p => p.value === (expandedId === preset.id ? form.protocol : preset.protocol))?.label || preset.protocol }}</small>
@@ -445,14 +465,11 @@ onMounted(() => {
           <span v-else-if="preset.requiresKey && hasKey(preset)" class="pcp-pill ok">已配置</span>
           <span class="pcp-pill">{{ preset.kind === 'local' ? '本地' : '远程' }}</span>
         </span>
+        <ChevronDown class="pcp-chevron" :size="16" />
       </button>
 
       <div v-if="expandedId === preset.id" class="pcp-body">
-        <div class="pcp-row">
-          <button class="pcp-btn danger" type="button" :disabled="busy" @click="removeProvider(preset)">删除此供应商</button>
-          <span v-if="preset.requiresKey && !hasKey(preset)" class="pcp-hint">未配置 API Key，填写后会自动拉取模型列表</span>
-        </div>
-
+        <div class="pcp-section-title">连接配置</div>
         <label class="pcp-field">
           <span class="pcp-label">供应商名称</span>
           <div class="pcp-row">
@@ -489,7 +506,7 @@ onMounted(() => {
               class="pcp-input mono"
               :type="showKey ? 'text' : 'password'"
               autocomplete="off"
-              :placeholder="preset.requiresKey ? '粘贴密钥后自动拉取并导入模型' : '可选'"
+              :placeholder="preset.requiresKey ? '粘贴 API Key' : '可选'"
               :disabled="busy"
             />
             <button class="pcp-btn ghost" type="button" @click="showKey = !showKey">{{ showKey ? '隐藏' : '显示' }}</button>
@@ -534,7 +551,7 @@ onMounted(() => {
 
         <div class="pcp-field">
           <div class="pcp-label-row">
-            <span class="pcp-label">模型列表</span>
+            <span class="pcp-section-title">模型列表 · {{ preset.models.length }}</span>
             <div class="pcp-row">
               <button class="pcp-btn" type="button" :disabled="busy" @click="runProbe(preset)">连接测试</button>
               <button class="pcp-btn" type="button" :disabled="busy" @click="importModels(preset)">自动导入模型</button>
@@ -547,9 +564,12 @@ onMounted(() => {
           </div>
           <div v-if="probeNote" class="pcp-note inline">{{ probeNote }}</div>
 
+          <label v-if="preset.models.length > 6" class="pcp-filter"><Search :size="14"/>
+            <input v-model="modelQuery" aria-label="筛选模型" type="search" placeholder="筛选模型名称" />
+          </label>
           <div class="pcp-models">
             <div
-              v-for="model in preset.models"
+              v-for="model in preset.models.filter(m => m.toLowerCase().includes(modelQuery.trim().toLowerCase()))"
               :key="model"
               class="pcp-model"
               :class="{ active: preset.id === llm.selected && llm.status?.model === model, off: !isEnabled(preset, model) }"
@@ -559,9 +579,9 @@ onMounted(() => {
                 <span v-for="badge in badges(preset, model)" :key="badge" class="pcp-badge">{{ badge }}</span>
               </button>
               <div class="pcp-model-actions">
-                <button class="pcp-icon" type="button" title="复制 id" @click="copyModel(model)">⧉</button>
-                <button class="pcp-icon" type="button" title="编辑参数" @click="loadModelEditor(preset, model)">✎</button>
-                <button class="pcp-icon" type="button" title="删除模型" :disabled="busy" @click="removeModel(preset, model)">×</button>
+                <button class="pcp-icon" type="button" title="复制 id" @click="copyModel(model)"><Copy :size="14"/></button>
+                <button class="pcp-icon" type="button" title="编辑参数" @click="loadModelEditor(preset, model)"><Pencil :size="14"/></button>
+                <button class="pcp-icon" type="button" title="删除模型" :disabled="busy" @click="removeModel(preset, model)"><Trash2 :size="14"/></button>
                 <button
                   class="pcp-switch"
                   :class="{ on: isEnabled(preset, model) }"
@@ -573,7 +593,8 @@ onMounted(() => {
                 />
               </div>
             </div>
-            <div v-if="!preset.models.length" class="pcp-note inline">暂无模型，可「自动导入模型」或手动添加</div>
+            <div v-if="modelQuery && !preset.models.some(m => m.toLowerCase().includes(modelQuery.trim().toLowerCase()))" class="pcp-note inline">没有匹配的模型</div>
+            <div v-else-if="!preset.models.length" class="pcp-note inline">暂无模型，可「自动导入模型」或手动添加</div>
           </div>
         </div>
 
@@ -611,6 +632,10 @@ onMounted(() => {
         </div>
 
         <div v-if="note" class="pcp-note inline" role="status">{{ note }}</div>
+        <div class="pcp-end">
+          <button class="pcp-btn danger" type="button" :disabled="busy" @click="removeProvider(preset)">删除此供应商</button>
+          <button class="pcp-btn ghost" type="button" @click="toggleExpand(preset)">收起配置</button>
+        </div>
       </div>
     </div>
   </div>
@@ -682,4 +707,59 @@ onMounted(() => {
 .pcp-meta strong { min-width: 0; overflow: hidden; font-family: var(--font-mono); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .pcp-note { padding: 8px 4px; color: var(--color-ink-3); font-size: 12px; }
 .pcp-note.inline { padding: 4px 0; color: var(--color-ink-4); font-size: 11px; }
+.pcp-root { container-type:inline-size; grid-template-columns:minmax(0,1fr); }
+.pcp-toolbar { flex-wrap:wrap; gap:8px; margin-bottom:3px; }
+.pcp-count { margin-right:auto; white-space:nowrap; font-size:13px; }
+.pcp-card { min-width:0; background:var(--color-surface-0); border-radius:14px; }
+.pcp-card.open { border-color:var(--color-accent-line); }
+.pcp-card-head { min-width:0; padding:15px; gap:12px; }
+.pcp-card-head:hover { background:var(--color-surface-2); }
+.pcp-card-title { flex:1; grid-template-columns:minmax(0,1fr); gap:4px; }
+.pcp-card-title strong,.pcp-preset-card strong { overflow-wrap:anywhere; }
+.pcp-card-title small { font-size:11px; white-space:normal; overflow-wrap:anywhere; }
+.pcp-service-icon { display:grid; place-items:center; height:34px; width:34px; flex:none; border:1px solid var(--color-stroke-1); border-radius:10px; background:var(--color-surface-2); color:var(--color-ink-2); }
+.active .pcp-service-icon { color:var(--color-accent-ink); border-color:var(--color-accent-line); background:var(--color-accent-soft); }
+.pcp-chevron { flex:none; color:var(--color-ink-3); transition:transform .18s; }
+.open .pcp-chevron { transform:rotate(180deg); }
+.pcp-body,.pcp-field,.pcp-picker,.pcp-models,.pcp-model-editor { min-width:0; grid-template-columns:minmax(0,1fr); }
+.pcp-body { background:var(--color-surface-1-solid); gap:14px; padding:16px; }
+.pcp-section-title { color:var(--color-ink-1); font-size:13px; font-weight:600; }
+.pcp-label { color:var(--color-ink-2); }
+.pcp-input,.pcp-select { display:block; max-width:100%; background:var(--color-surface-0); font-size:13px; height:37px; }
+.pcp-field > :is(.pcp-input,.pcp-select) { width:100%; }
+.pcp-row>.pcp-input { flex:1 1 140px; }
+.pcp-row { row-gap:7px; }
+.pcp-hint,.pcp-note,.pcp-model-name { overflow-wrap:anywhere; }
+.pcp-filter { display:flex; align-items:center; gap:8px; border:1px solid var(--color-stroke-2); border-radius:9px; padding:7px 10px; color:var(--color-ink-3); }
+.pcp-filter input { outline:0; font-size:13px; flex:1; min-width:0; color:var(--color-ink-1); }
+.pcp-filter:focus-within { border-color:var(--color-accent); }
+.pcp-models { max-height:min(310px,42dvh); }
+.pcp-model { min-width:0; padding:7px 8px 7px 10px; }
+.pcp-icon { display:grid; place-items:center; }
+.pcp-end { display:flex; justify-content:space-between; padding-top:12px; border-top:1px solid var(--color-stroke-1); }
+.pcp-meta strong { white-space:normal; text-align:right; overflow-wrap:anywhere; }
+.pcp-meta span { flex:none; }
+@container(max-width:500px) {
+  .pcp-row>.pcp-input[autocomplete="off"] { flex-basis:100%; }
+  .pcp-card-head { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:7px 10px; padding:12px; }
+  .pcp-card-state { grid-column:2 / -1; flex-wrap:wrap; }
+  .pcp-chevron { grid-column:3; grid-row:1; }
+  .pcp-body { padding:12px; }
+  .pcp-meta { grid-template-columns:minmax(0,1fr); }
+  .pcp-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .pcp-model { flex-wrap:wrap; }
+  .pcp-model-name { flex-basis:100%; }
+  .pcp-model-actions { margin-left:auto; }
+  .pcp-preset-card { min-width:0; }
+  .pcp-preset-card small { white-space:normal; overflow-wrap:anywhere; }
+  .pcp-picker-grid { grid-template-columns:minmax(0,1fr); }
+}
+@container(max-width:334px) {
+  .pcp-btn { padding-inline:8px; }
+  .pcp-toolbar { gap:6px; }
+  .pcp-service-icon { display:none; }
+  .pcp-card-head { grid-template-columns:minmax(0,1fr) auto; }
+  .pcp-chevron { grid-column:2; }
+  .pcp-card-state { grid-column:1 / -1; }
+}
 </style>

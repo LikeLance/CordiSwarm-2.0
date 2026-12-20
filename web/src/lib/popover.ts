@@ -32,7 +32,6 @@ export interface PopoverPlacement {
 }
 
 const MIN_PANEL_HEIGHT = 120;
-const MIN_PANEL_WIDTH = 120;
 
 export function placePopover(input: PopoverPlacementInput): PopoverPlacement {
   const gap = input.gap ?? 6;
@@ -44,12 +43,15 @@ export function placePopover(input: PopoverPlacementInput): PopoverPlacement {
   const fitsBelow = panel.height <= spaceBelow;
   const fitsAbove = panel.height <= spaceAbove;
   const up = fitsBelow ? false : fitsAbove ? true : spaceAbove > spaceBelow;
-  const available = Math.max(MIN_PANEL_HEIGHT, Math.floor(up ? spaceAbove : spaceBelow));
-  const maxHeight = Math.max(MIN_PANEL_HEIGHT, Math.min(Math.ceil(panel.height), available));
+  // 列表可能在打开后异步增长，限高只取决于可用空间，内容较少时用自然高度。
+  const available = Math.floor(up ? spaceAbove : spaceBelow);
+  const maxHeight = Math.min(Math.max(0, viewport.height - margin * 2), Math.max(MIN_PANEL_HEIGHT, available));
 
-  const width = Math.max(MIN_PANEL_WIDTH, Math.min(Math.ceil(panel.width), viewport.width - margin * 2));
+  const width = Math.max(0, Math.min(Math.ceil(panel.width), viewport.width - margin * 2));
   const rawLeft = input.align === 'right' ? trigger.right - width : trigger.left;
   const left = Math.max(margin, Math.min(rawLeft, viewport.width - width - margin));
-  const top = up ? trigger.top - gap : trigger.bottom + gap;
+  const top = up
+    ? Math.min(viewport.height - margin, Math.max(margin + maxHeight, trigger.top - gap))
+    : Math.max(margin, Math.min(viewport.height - margin - maxHeight, trigger.bottom + gap));
   return { left, top, up, maxHeight, width };
 }

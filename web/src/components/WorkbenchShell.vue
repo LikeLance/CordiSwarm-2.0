@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Component } from 'vue'
-import { Archive, ArchiveRestore, GitFork, Pencil, Trash2, Pin, Star, Radio, PanelRightClose, Blocks, Network, Sparkles, ArrowUpRight, Cpu, Ellipsis } from '@lucide/vue'
+import { Archive, ArchiveRestore, GitFork, Pencil, Trash2, Pin, Star, Radio, PanelRightClose, PanelRightOpen, Blocks, Network, Sparkles, ArrowUpRight, Cpu, Ellipsis, FolderPlus, X } from '@lucide/vue'
 import { DOCK_RAIL_WIDTH, DOCK_WIDTH_DEFAULT, SIDEBAR_WIDTH_DEFAULT, useWorkbench } from '../stores/workbench'
 import { useWorkspace } from '../stores/workspace'
 import { usePlugins } from '../stores/plugins'
@@ -52,7 +52,7 @@ let stopActivity: (() => void) | undefined
 function monitor(id: string) {
   hub.prefs.monitor = id
   hub.dock = 'monitor'
-  wb.setDockCollapsed(false)
+  setDockHidden(false)
   if (narrow.value) sidebarOpen.value = false
 }
 async function command(key:string) {
@@ -60,7 +60,7 @@ async function command(key:string) {
     resetConversation()
     ws.setWorkMode(key)
   } else if (key === 'monitor') monitor(hub.prefs.monitor)
-  else if (key === 'plugins') { hub.dock = 'plugins'; wb.setDockCollapsed(false) }
+  else if (key === 'plugins') { hub.dock = 'plugins'; setDockHidden(false) }
   else if (key === 'theme') wb.setTheme(wb.theme === 'dark' ? 'light' : 'dark')
   else if (key === 'settings') { settingsSection.value = 'providers'; openSettings() }
   else {
@@ -108,14 +108,24 @@ const RAIL_WIDTH = 56
 const MAIN_MIN_WIDTH = 400
 const SIDEBAR_BREAKPOINT = 1024
 /** 窄屏遮罩断点：与 @media (max-width: 720px) 里 .cs-dock-scrim 的 display:block 保持一致。 */
-const DOCK_OVERLAY_BREAKPOINT = 720
+const DOCK_OVERLAY_BREAKPOINT = 721
 const viewportWidth = ref(window.innerWidth || document.documentElement.clientWidth || SIDEBAR_BREAKPOINT)
 const narrow = computed(() => viewportWidth.value < SIDEBAR_BREAKPOINT)
 const dockOverlay = computed(() => viewportWidth.value < DOCK_OVERLAY_BREAKPOINT)
+const drawerOpen = ref(dockOverlay.value && !wb.dockCollapsed)
+const dockHidden = computed(() => dockOverlay.value ? !drawerOpen.value : wb.dockCollapsed)
+watch(() => wb.dockCollapsed, hidden => {
+  if (dockOverlay.value) drawerOpen.value = !hidden
+}, { flush: 'sync' })
+function setDockHidden(hidden: boolean) {
+  drawerOpen.value = !hidden
+  if (!dockOverlay.value || hidden) wb.setDockCollapsed(hidden)
+  if (dockOverlay.value && !hidden) sidebarOpen.value = false
+}
 const sidebarOpen = ref(viewportWidth.value >= SIDEBAR_BREAKPOINT && !wb.sidebarCollapsed)
 const resizing = ref(false)
 const shellStyle = computed(() => {
-  const dock = wb.dockCollapsed ? 0 : wb.dockWidth
+  const dock = dockHidden.value ? 0 : wb.dockWidth
   return `--cs-sidebar-width: ${wb.sidebarWidth}px; --cs-sidebar-rail: ${RAIL_WIDTH}px; --cs-dock-width: ${dock}px; --cs-dock-rail: ${DOCK_RAIL_WIDTH}px`
 })
 
@@ -142,6 +152,7 @@ function setSidebarOpen(open: boolean): void {
 function pickWorkspaceGroup(groupId: string): void {
   if (!expandedWorkspaces.value.includes(groupId)) expandedWorkspaces.value = [...expandedWorkspaces.value, groupId]
   ws.selectSessionWorkspace(workspaceIdOf(groupId))
+  if (narrow.value) { sidebarOpen.value = false; return }
   showSidebar()
   void nextTick(() => {
     document.querySelector(`[data-workspace-id="${groupId}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
@@ -149,6 +160,7 @@ function pickWorkspaceGroup(groupId: string): void {
 }
 
 function showSidebar(): void {
+  if (dockOverlay.value) drawerOpen.value = false
   sidebarOpen.value = true
 }
 
@@ -295,9 +307,7 @@ interface WorkspaceGroup { id: string; name: string; sessions: number; managed: 
 const workspaceGroups = computed<WorkspaceGroup[]>(() => {
   const unassigned = sessionsOf(null).length
   return [
-    ...orderedWorkspaces.value
-      .map((group) => ({ id: group.id, name: group.name, sessions: sessionsOf(group.id).length, managed: true }))
-      .filter((group) => group.sessions > 0),
+    ...orderedWorkspaces.value.map((group) => ({ id: group.id, name: group.name, sessions: sessionsOf(group.id).length, managed: true })),
     ...(unassigned > 0
       ? [{ id: UNASSIGNED, name: '未归属工作区', sessions: unassigned, managed: false }]
       : []),
@@ -446,7 +456,8 @@ function onDocumentPointer(event: MouseEvent): void {
   historySearchOpen.value = false
 }
 
-/** 设置模态：面板 800×min(800,100vh-48)、导航 188px、头部 54px；遮罩与 Escape 关闭并归还焦点。 */
+/** 每次切换设置分区时回到新分区的首项。 */
+const settingsOptions = ref<HTMLElement>()
 type SettingsSection = 'runtime' | 'providers' | 'appearance' | 'plugins'
 const settingsOpen = ref(false)
 const settingsSection = ref<SettingsSection>('runtime')
@@ -490,6 +501,7 @@ function openSettings(): void {
 /** 设置分区切换：进入插件分区时读取能力注册表里的真实面板。 */
 function selectSettingsSection(id: SettingsSection): void {
   settingsSection.value = id
+  if (settingsOptions.value) settingsOptions.value.scrollTop = 0
   if (id === 'plugins') void plugins.refresh()
   if (id === 'runtime' || id === 'providers') loadLlm()
 }
@@ -520,10 +532,8 @@ function onDocumentKeydown(event: KeyboardEvent): void {
     closeSettings()
     return
   }
-  if (dockOverlay.value && !wb.dockCollapsed) {
-    wb.setDockCollapsed(true)
-    return
-  }
+  if (dockOverlay.value && drawerOpen.value) setDockHidden(true)
+  else if (narrow.value && sidebarOpen.value) setSidebarOpen(false)
 }
 
 onMounted(() => {
@@ -663,7 +673,7 @@ async function openHistorySession(id: string): Promise<void> {
   const opened = await ws.openSession(id)
   if (!opened) return
   hub.visit(id)
-  if (narrow.value) { sidebarOpen.value = false; wb.setDockCollapsed(true) }
+  if (narrow.value) { sidebarOpen.value = false; setDockHidden(true) }
   conversation.value?.showTab('对话')
   localView.value = 'conversation'
   wb.setView('workbench')
@@ -826,7 +836,7 @@ async function submitGoal(): Promise<void> {
     class="cs-shell"
     :class="{
       'cs-sidebar-collapsed': !sidebarOpen,
-      'cs-dock-collapsed': wb.dockCollapsed,
+      'cs-dock-collapsed': dockHidden,
       'cs-resizing': resizing,
     }"
     :style="shellStyle"
@@ -873,48 +883,28 @@ async function submitGoal(): Promise<void> {
               @keydown.esc="closeHistorySearch"
             />
             <button class="cs-icon-button" type="button" aria-label="搜索会话" title="搜索会话" :aria-expanded="historySearchOpen" @click="toggleHistorySearch"><component :is="APP_ICONS.search" :size="ICON_SIZE.xs" :stroke-width="ICON_STROKE_WIDTH" aria-hidden="true" /></button>
-            <PopoverMenu label="视图选项" title="视图选项" align="right">
+            <PopoverMenu label="视图选项" title="视图选项" align="right" :panel-width="296">
               <template #trigger><component :is="APP_ICONS.options" :size="ICON_SIZE.xs" :stroke-width="ICON_STROKE_WIDTH" aria-hidden="true" /></template>
-              <span class="cs-menu-label">分组方式</span>
-              <button class="cs-menu-item" :class="{ active: groupBy === 'workspace' }" type="button" @click="groupBy = 'workspace'">
-                <strong>按工作区</strong><small>按运行时注册的工作区分组</small>
-              </button>
-              <button class="cs-menu-item" :class="{ active: groupBy === 'flat' }" type="button" @click="groupBy = 'flat'">
-                <strong>单列表</strong><small>全部会话平铺为一个列表</small>
-              </button>
-              <span class="cs-menu-label">排序方式</span>
-              <button class="cs-menu-item" :class="{ active: orderBy === 'updated' }" type="button" @click="orderBy = 'updated'">
-                <strong>最近更新</strong><small>按最后一条消息时间排序</small>
-              </button>
-              <button class="cs-menu-item" :class="{ active: orderBy === 'manual' }" type="button" @click="orderBy = 'manual'">
-                <strong>手动排序</strong><small>保持运行时返回顺序</small>
-              </button>
-              <span class="cs-menu-label">展开</span>
-              <button class="cs-menu-item" type="button" @click="expandAllWorkspaces">
-                <strong>展开全部</strong><small>展开每个工作区的会话</small>
-              </button>
-              <button class="cs-menu-item" type="button" @click="collapseAllWorkspaces">
-                <strong>收起全部</strong><small>折叠每个工作区</small>
-              </button>
-              <span class="cs-menu-label">显示</span>
-              <button class="cs-menu-item" :class="{ active: showArchived }" type="button" :aria-pressed="showArchived" @click="toggleArchivedView">
-                <strong>显示已归档</strong><small>列出已归档会话并在行上恢复</small>
-              </button>
-              <button class="cs-menu-item" :class="{ active: ws.viewOptions.showReasoning }" type="button" @click="ws.viewOptions.showReasoning = !ws.viewOptions.showReasoning">
-                <strong>思考区域</strong><small>显示模型思考的可收缩区域</small>
-              </button>
-              <button class="cs-menu-item" :class="{ active: ws.viewOptions.showFlow }" type="button" @click="ws.viewOptions.showFlow = !ws.viewOptions.showFlow">
-                <strong>工具与状态行</strong><small>显示工具调用、运行状态与产物行</small>
-              </button>
-              <button class="cs-menu-item" :class="{ active: ws.viewOptions.showTime }" type="button" @click="ws.viewOptions.showTime = !ws.viewOptions.showTime">
-                <strong>时间戳</strong><small>显示消息时间</small>
-              </button>
-              <button class="cs-menu-item" :class="{ active: ws.viewOptions.compact }" type="button" @click="ws.viewOptions.compact = !ws.viewOptions.compact">
-                <strong>紧凑模式</strong><small>缩小消息间距与正文字号</small>
-              </button>
-              <button class="cs-menu-item" :class="{ active: ws.viewOptions.showPreview }" type="button" @click="ws.viewOptions.showPreview = !ws.viewOptions.showPreview">
-                <strong>会话摘要</strong><small>在会话行提示最后一条消息</small>
-              </button>
+              <div class="view-options" @click.stop>
+                <strong>会话视图</strong>
+                <div class="view-pair" role="group" aria-label="分组方式">
+                  <button type="button" :aria-pressed="groupBy === 'workspace'" @click="groupBy = 'workspace'">按工作区</button>
+                  <button type="button" :aria-pressed="groupBy === 'flat'" @click="groupBy = 'flat'">单列表</button>
+                </div>
+                <div class="view-pair" role="group" aria-label="排序方式">
+                  <button type="button" :aria-pressed="orderBy === 'updated'" @click="orderBy = 'updated'">最近更新</button>
+                  <button type="button" :aria-pressed="orderBy === 'manual'" @click="orderBy = 'manual'">手动排序</button>
+                </div>
+                <div v-if="!condensed" class="view-tree">
+                  <button type="button" @click="expandAllWorkspaces">展开全部</button>
+                  <button type="button" @click="collapseAllWorkspaces">收起全部</button>
+                </div>
+                <div class="view-display">
+                  <button type="button" role="switch" :aria-checked="showArchived" @click="toggleArchivedView">显示已归档<i/></button>
+                  <button v-for="t in displayToggles" :key="t.key" type="button" role="switch"
+                    :aria-checked="ws.viewOptions[t.key]" @click="ws.viewOptions[t.key] = !ws.viewOptions[t.key]">{{ t.label }}<i/></button>
+                </div>
+              </div>
             </PopoverMenu>
             <button class="cs-icon-button" type="button" aria-label="添加工作区" title="添加工作区" @click="addWorkspace"><component :is="APP_ICONS.add" :size="ICON_SIZE.xs" :stroke-width="ICON_STROKE_WIDTH" aria-hidden="true" /></button>
           </div>
@@ -1077,6 +1067,7 @@ async function submitGoal(): Promise<void> {
       <button ref="settingsTrigger" class="cs-settings" type="button" :aria-label="sidebarOpen ? undefined : '设置'" title="设置" aria-haspopup="dialog" :aria-expanded="settingsOpen" @click="openSettings"><component :is="APP_ICONS.settings" :size="ICON_SIZE.sm" :stroke-width="ICON_STROKE_WIDTH" aria-hidden="true" /><span v-if="sidebarOpen" class="cs-side-label">设置</span></button>
     </aside>
 
+    <button v-if="narrow && sidebarOpen" class="cs-sidebar-shade" type="button" aria-label="关闭侧边栏" @click="setSidebarOpen(false)" />
     <button v-if="narrow && !sidebarOpen" class="cs-expand-button cs-expand-floating" type="button" aria-label="展开侧边栏" title="展开侧边栏" @click="showSidebar()"><component :is="APP_ICONS.expand" :size="ICON_SIZE.sm" :stroke-width="ICON_STROKE_WIDTH" aria-hidden="true" /></button>
 
     <div v-if="sidebarOpen && !narrow" class="cs-sidebar-resize" aria-hidden="true" @pointerdown="startSidebarResize" />
@@ -1105,10 +1096,10 @@ async function submitGoal(): Promise<void> {
           <button
             class="cs-icon-button"
             type="button"
-            :aria-label="wb.dockCollapsed ? '展开右侧栏' : '收起右侧栏'"
-            :title="wb.dockCollapsed ? '展开右侧栏' : '收起右侧栏'"
-            @click="wb.setDockCollapsed(!wb.dockCollapsed)"
-          ><component :is="wb.dockCollapsed ? APP_ICONS.expand : APP_ICONS.collapse" :size="ICON_SIZE.sm" :stroke-width="ICON_STROKE_WIDTH" aria-hidden="true" /></button>
+            :aria-label="dockHidden ? '展开右侧栏' : '收起右侧栏'"
+            :title="dockHidden ? '展开右侧栏' : '收起右侧栏'"
+            @click="setDockHidden(!dockHidden)"
+          ><component :is="dockHidden ? PanelRightOpen : PanelRightClose" :size="ICON_SIZE.sm" :stroke-width="ICON_STROKE_WIDTH" aria-hidden="true" /></button>
           <span class="cs-online-dot" :class="{ offline: !wb.online }" :title="wb.online ? '运行时已连接' : '运行时不可达'" />
         </div>
       </header>
@@ -1142,11 +1133,17 @@ async function submitGoal(): Promise<void> {
 
             <div class="cs-context-row">
               <PopoverMenu label="选择工作区" title="选择新会话所属工作区" align="left">
-                <template #trigger><component :is="APP_ICONS.folder" :size="ICON_SIZE.xs" :stroke-width="ICON_STROKE_WIDTH" aria-hidden="true" />{{ selectedWorkspaceName }}<component :is="APP_ICONS.chevronDown" :size="ICON_SIZE.xs" :stroke-width="ICON_STROKE_WIDTH" aria-hidden="true" /></template>
-                <span class="cs-menu-label">选择工作区</span>
-                <button v-for="group in workspaceGroups" :key="group.id" class="cs-menu-item" type="button" @click="pickWorkspaceGroup(group.id)">
-                  <strong>{{ group.name }}</strong><small>{{ group.sessions }} 个会话</small>
+                <template #trigger><component :is="APP_ICONS.folder" :size="ICON_SIZE.xs" :stroke-width="ICON_STROKE_WIDTH" aria-hidden="true" /><span>{{ selectedWorkspaceName }}</span><component :is="APP_ICONS.chevronDown" :size="ICON_SIZE.xs" :stroke-width="ICON_STROKE_WIDTH" aria-hidden="true" /></template>
+                <span class="cs-menu-label">新会话工作区</span>
+                <button v-for="group in ws.runtimeWorkspaces" :key="group.id" type="button"
+                  class="cs-menu-item" :class="{ active: ws.sessionWorkspaceId === group.id }" @click="pickWorkspaceGroup(group.id)">
+                  <strong>{{ group.name }}</strong><small>{{ group.path }}</small>
                 </button>
+                <p v-if="!ws.runtimeWorkspaces.length" class="workspace-empty">暂无工作区，选择一个本机目录开始。</p>
+                <button v-else type="button" class="cs-menu-item" :class="{active: !ws.sessionWorkspaceId}" @click="pickWorkspaceGroup(UNASSIGNED)">
+                  <strong>未归属工作区</strong>
+                </button>
+                <button type="button" class="workspace-add" @click="addWorkspace"><FolderPlus :size="15"/> 添加工作区</button>
               </PopoverMenu>
             </div>
 
@@ -1214,20 +1211,20 @@ async function submitGoal(): Promise<void> {
     </main>
 
     <button
-      v-if="dockOverlay && !wb.dockCollapsed"
+      v-if="dockOverlay && !dockHidden"
       class="cs-dock-scrim"
       type="button"
       aria-label="关闭插件侧栏"
-      @click="wb.setDockCollapsed(true)"
+      @click="setDockHidden(true)"
     />
-    <aside v-if="!wb.dockCollapsed" class="plugin-rail v2-dock" aria-label="工作台侧栏">
+    <aside v-if="!dockHidden" class="plugin-rail v2-dock" aria-label="工作台侧栏">
       <nav class="dock-nav">
         <button :class="{on:hub.dock==='monitor'}" @click="hub.dock='monitor'"><Radio :size="15"/>实时监控</button>
         <button :class="{on:hub.dock==='plugins'}" @click="hub.dock='plugins'"><Blocks :size="15"/>插件</button>
-        <button aria-label="收起监控栏" @click="wb.setDockCollapsed(true)"><PanelRightClose :size="16"/></button>
+        <button aria-label="收起监控栏" @click="setDockHidden(true)"><PanelRightClose :size="16"/></button>
       </nav>
       <MonitorPanel v-if="hub.dock==='monitor'" @open="openHistorySession" />
-      <PluginRail v-else @open-view="openPluginView"/>
+      <PluginRail v-else embedded @open-view="openPluginView"/>
     </aside>
 
     <Teleport to="body">
@@ -1328,10 +1325,11 @@ async function submitGoal(): Promise<void> {
 
         <div class="cs-settings-content">
           <div class="cs-settings-header">
-            <button ref="settingsClose" class="cs-settings-close" type="button" aria-label="关闭设置" title="关闭" @click="closeSettings">×</button>
+            <strong>{{ settingsSections.find(s => s.id === settingsSection)?.label }}</strong>
+            <button ref="settingsClose" class="cs-settings-close" type="button" aria-label="关闭设置" title="关闭" @click="closeSettings"><X :size="18"/></button>
           </div>
 
-          <div class="cs-settings-options">
+          <div class="cs-settings-options" ref="settingsOptions">
             <div v-if="settingsSection === 'runtime'" class="cs-settings-panel">
               <div class="cs-setting-row"><span>运行时连接</span><strong :class="{ danger: !wb.online }">{{ wb.online ? 'Connected' : 'Offline' }}</strong></div>
               <div class="cs-setting-row"><span>Runtime 版本</span><strong>{{ wb.version || '—' }}</strong></div>
@@ -1385,8 +1383,6 @@ async function submitGoal(): Promise<void> {
                   >{{ toggle.label }}</button>
                 </div>
               </div>
-              <div class="cs-setting-row"><span>界面字体</span><strong>MiSans（小米）· 自托管子集</strong></div>
-              <div class="cs-setting-row"><span>圆角与描边</span><strong>G2 连续曲率 · 2px</strong></div>
             </div>
 
             <div v-else class="cs-settings-panel">
@@ -1904,13 +1900,58 @@ async function submitGoal(): Promise<void> {
   .cs-shell.cs-dock-collapsed > .plugin-rail { position: fixed; z-index: 30; top: 0; right: 0; height: 100dvh; }
   .cs-dock-scrim { position: fixed; inset: 0; z-index: 29; display: block; border: 0; background: var(--color-shadow-strong); cursor: pointer; }
   .cs-hero h1 { font-size: 24px; }
-  .cs-context-row { margin-top: 70px; }
-  .cs-composer-footer { align-items: flex-start; flex-direction: column; }
-  .cs-composer-right { width: 100%; justify-content: flex-end; }
+  .cs-composer-left { flex:none; }
+  .cs-composer-right { justify-content:flex-end; }
   .cs-role-strip { grid-template-columns: 1fr; }
   .cs-conversation-header { padding: 8px 12px 0; }
   .cs-conversation-composer-row { flex-direction: column; align-items: stretch; }
   .cs-conversation-left, .cs-conversation-right { justify-content: center; }
   .cs-conversation-right { margin-top: 4px; }
+}
+.view-options { padding:8px; font-size:13px; }
+.view-options strong { display:block; padding:0 2px 4px; font-size:14px; }
+.view-options button,.workspace-add { color:inherit; border:0; background:none; cursor:pointer; border-radius:8px; min-height:34px; }
+.view-options button:hover { background:var(--color-interactive-hover); }
+.view-pair,.view-tree { display:grid; grid-template-columns:1fr 1fr; margin-top:7px; text-align:center; color:var(--color-ink-2); }
+.view-pair { background:var(--color-surface-0); border:1px solid var(--color-stroke-1); padding:3px; border-radius:11px; }
+.view-pair [aria-pressed=true],.workspace-add { background:var(--color-accent-soft); color:var(--color-accent-ink); }
+.view-display { padding-top:7px; margin-top:8px; border-top:1px solid var(--color-stroke-1); }
+.view-display button { display:flex; align-items:center; justify-content:space-between; padding:0 5px; width:100%; }
+.view-display i { width:28px; padding:3px; background:var(--color-stroke-2); border-radius:16px; }
+.view-display i::before { content:""; display:block; width:12px; height:12px; border-radius:50%; background:var(--color-ink-3); transition:transform .15s; }
+.view-display [aria-checked=true] i { background:var(--color-accent); }
+.view-display [aria-checked=true] i::before { transform:translateX(10px); background:var(--color-on-accent); }
+.workspace-empty { padding:4px 10px 10px; font-size:12px; color:var(--color-ink-3); }
+.workspace-add { display:flex; gap:8px; align-items:center; justify-content:center; font-size:13px; }
+.workspace-add:hover { box-shadow:inset 0 0 0 1px var(--color-accent-line); }
+.cs-sidebar-shade { position:fixed; inset:0; z-index:19; background:var(--color-shadow-strong); border:0; }
+.cs-settings-modal { width:min(890px,calc(100vw - 40px)); height:min(790px,calc(100dvh - 40px)); border-radius:22px; background:var(--color-surface-1-solid); }
+.cs-settings-nav { border-right:1px solid var(--color-stroke-1); background:var(--color-surface-0); overflow-y:auto; }
+.cs-settings-nav-cell.active { color:var(--color-accent-ink); background:var(--color-accent-soft); }
+.cs-settings-content { min-height:0; }
+.cs-settings-header { align-items:center; justify-content:space-between; padding:0 18px 0 24px; height:64px; }
+.cs-settings-header strong { font-size:17px; font-weight:600; }
+.cs-settings-close { width:32px; height:32px; color:var(--color-ink-2); }
+.cs-settings-options { min-width:0; overscroll-behavior:contain; scroll-padding:6px 0 20px; scrollbar-gutter:stable; }
+.cs-settings-options .cs-settings-panel:has(.pcp-root) { border:0; background:transparent; overflow:visible; }
+.cs-settings-panel { min-width:0; overflow-wrap:anywhere; }
+.cs-settings-panel .cs-setting-row { flex-wrap:wrap; }
+.cs-setting-row>strong { min-width:0; }
+.cs-theme-row { flex-wrap:wrap; }
+@media(max-width:760px) {
+  .cs-settings-modal { flex-direction:column; width:calc(100vw - 20px); max-width:none; height:calc(100dvh - 24px); border-radius:17px; }
+  .cs-settings-nav { width:100%; padding:12px; gap:10px; border:0; border-bottom:1px solid var(--color-stroke-1); }
+  .cs-settings-nav-title { padding:2px 4px; }
+  .cs-settings-nav-list { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:3px; }
+  .cs-settings-nav-cell { height:35px; font-size:13px; border-radius:9px; justify-content:center; gap:5px; padding:0; }
+  .cs-settings-header { position:absolute; right:12px; top:10px; height:auto; padding:0; }
+  .cs-settings-header strong { display:none; }
+  .cs-settings-options { padding:14px 12px 20px; scroll-padding-top:12px; scrollbar-gutter:auto; }
+  .cs-settings-panel .cs-setting-row { padding:12px; gap:8px; }
+  .cs-setting-row > .cs-choice-row { flex-basis:100%; }
+  .cs-theme-choice { padding-inline:9px; }
+}
+@media(max-width:380px) {
+  .cs-settings-nav-cell svg { display:none; }
 }
 </style>

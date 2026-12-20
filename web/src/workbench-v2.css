@@ -45,6 +45,24 @@
 .v2-emblem{color:var(--color-accent);position:relative;height:85px;width:150px;margin:auto;display:grid;place-items:center}
 .v2-emblem:before{position:absolute;content:'';inset:-30px;background:radial-gradient(ellipse,#5c70ff2e,transparent 68%)}
 .v2-emblem svg{width:86px;filter:drop-shadow(0 0 9px #6297ff54)}
+@media(max-height:710px){
+  #app .cs-home-inner{padding:12px 0}
+  #app .cs-welcome{margin-bottom:10px}
+  #app .cs-welcome-eyebrow{margin:4px 0}
+  #app .cs-welcome-sub{margin-top:4px}
+  #app .v2-emblem{height:52px}
+  #app .v2-emblem svg{width:56px}
+  #app .cs-home .cs-examples{margin-top:14px}
+}
+@media(max-height:580px){
+  #app .v2-emblem,#app .cs-welcome-eyebrow{display:none}
+  #app .cs-welcome-title{font-size:23px}
+}
+@media(max-height:670px){
+  #app .cs-home .cs-example-chip{padding:7px 9px;line-height:1.5}
+  #app .cs-home .cs-examples{margin-top:10px;row-gap:5px}
+  #app .cs-home .cs-welcome{margin-bottom:6px}
+}
 #app .cs-context-row{margin:0 0 10px}
 #app .cs-work-modes{border-radius:12px;background:var(--color-surface-0)}
 #app .cs-work-card.selected{box-shadow:inset 0 0 0 1px var(--color-accent-line);background:var(--color-accent-soft)}
