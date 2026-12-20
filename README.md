@@ -2,24 +2,36 @@
 
 在主会话中讨论问题、批准计划、控制任务。右栏可以同时观察另一个会话的执行进度、成员分工、任务依赖、通信和实验结果。
 
-## 下载 Windows 桌面版
+## 下载桌面版
 
-### [⬇ 下载 CordiSwarm 安装包 · Windows 10 / 11 x64](https://github.com/LikeLance/CordiSwarm-2.0/releases/latest/download/CordiSwarm-Setup-x64.exe)
+| 系统 | 安装包 | 安装方法 |
+| --- | --- | --- |
+| macOS 14 及以上 · Apple 芯片和 Intel | **[⬇ 下载 Mac 通用版 .dmg](https://github.com/LikeLance/CordiSwarm-2.0/releases/latest/download/CordiSwarm-macOS-universal.dmg)** | 打开磁盘映像，将 CordiSwarm 拖到 Applications（应用程序），再从「应用程序」打开 |
+| Windows 10 / 11 · x64 | **[⬇ 下载 Windows 版 .exe](https://github.com/LikeLance/CordiSwarm-2.0/releases/latest/download/CordiSwarm-Setup-x64.exe)** | 运行安装向导，从桌面或开始菜单打开 |
 
 [查看发布说明与其他版本](https://github.com/LikeLance/CordiSwarm-2.0/releases) · [首次配置截图](./docs/acceptance/model-setup.png) · [从源码启动](#从源码启动)
 
-1. 运行 **CordiSwarm-Setup-x64.exe**，安装完成后从桌面或开始菜单打开 **CordiSwarm**。安装包自带 Node.js 和工作台。如果电脑缺少 Microsoft Edge WebView2，安装时需要联网。
-2. 在「连接你的 AI 模型」中选择 **OpenAI** 或 **DeepSeek**，粘贴自己的 API Key，点击「读取模型」并选择可对话的模型。也可直接填写模型 ID。使用兼容服务时填写 Base URL 和接口协议。使用本机 **Ollama** 时请先启动服务并准备好模型。
-3. 点击「保存并进入工作台」，选择「日常」对话或「科研」创建任务。以后可在「设置 → 供应商 → 快速配置」重新设置。需要运行 Python、GPU 或 LaTeX 实验时，按实验计划准备相应环境。
+两个安装包都自带 Node.js 和工作台。Mac 版使用系统 WebKit，尚未取得 Apple Developer ID 签名及公证。首次打开时若系统提示无法验证开发者，请核对来源并参阅 [Apple 关于安全打开 App 的说明](https://support.apple.com/zh-cn/102445)。Windows 版尚未进行代码签名，可能提示“未知发布者”。若缺少 Microsoft Edge WebView2，安装时需要联网。
 
-模型由你选择的服务提供，远程调用可能产生 API 费用。桌面版用当前 Windows 账户加密保存密钥。程序尚未进行代码签名，Windows 可能提示“未知发布者”。请核对下载来源为本仓库的 Releases。
+### 连接模型
+
+1. 在「连接你的 AI 模型」中选择 **OpenAI** 或 **DeepSeek** 并粘贴自己的 API Key。使用兼容服务时填写 Base URL 和接口协议。使用本机 **Ollama** 时请先启动服务并准备好模型。
+2. 点击「读取模型」选择可对话的模型，或直接填写模型 ID。点击「保存并进入工作台」，选择「日常」对话或「科研」创建任务。
+3. 以后可在「设置 → 供应商 → 快速配置」中更换模型。远程调用可能产生 API 费用。Python、GPU 或 LaTeX 等实验环境按具体任务准备。
 
 <details>
 <summary>查看首次配置界面、升级与卸载说明</summary>
 
 ![首次连接 AI 模型](./docs/acceptance/model-setup.png)
 
-关闭窗口会一并关闭本机服务。升级前请保存工作并退出应用，再运行新版安装包。桌面版使用独立数据目录 <code>%LOCALAPPDATA%\CordiSwarm</code>，会话与工作区位于其中的 <code>store</code> 目录。在 Windows「设置 → 应用」中卸载时保留此目录和加密的密钥。需要移除供应商密钥时，先在「设置 → 供应商」中删除相应配置。
+关闭窗口会一并关闭本机服务。升级前请保存工作并退出应用，再安装新版。会话与工作区位于各自数据目录的 `store` 子目录。
+
+| 系统 | 数据目录 | 密钥保存方式 |
+| --- | --- | --- |
+| macOS | `~/Library/Application Support/CordiSwarm` | 当前用户的 Mac 钥匙串 |
+| Windows | `%LOCALAPPDATA%\CordiSwarm` | 当前 Windows 账户加密保存 |
+
+卸载前可在「设置 → 供应商」中删除相应密钥配置。Mac 上将应用移到废纸篓，Windows 上在「设置 → 应用」中卸载。两种方式都会保留个人数据目录。
 
 </details>
 
@@ -93,6 +105,8 @@
 | `swarm.artifact.read` | 传入 `sessionId` 和 `artifactId`，核对原始内容 |
 
 ## 启动检查和开发
+
+在 macOS 上安装 Xcode 和 Node.js 24，从 Git 仓库根目录运行 `bash desktop/macos/build.sh` 生成 `output/macos/CordiSwarm-macOS-universal.dmg`。运行 `bash desktop/macos/verify.sh` 可挂载安装包，复制到临时目录，使用隔离数据测试启动、模型设置与重启。浏览器测试需要 Playwright 的 Chromium。参见 [macOS 构建与双架构测试](./.github/workflows/macos.yml)。
 
 在 Windows x64 上使用 PowerShell 7、Node.js 24 和 .NET Framework 4.8，从 Git 仓库根目录运行 `./desktop/build.ps1` 生成 [Windows 安装包](https://github.com/LikeLance/CordiSwarm-2.0/releases/latest/download/CordiSwarm-Setup-x64.exe)。本机输出路径为 `output/desktop/CordiSwarm-Setup-x64.exe`。安装后可用 `node desktop/smoke.mjs "$env:LOCALAPPDATA\Programs\CordiSwarm"` 在隔离目录验证首次设置、密钥加密、重启和兼容对话接口。此测试需要 Playwright 的 Chromium。
 
