@@ -4,6 +4,8 @@ cd "$(dirname "$0")/../.."
 out="$PWD/output/macos"
 mkdir -p "$out"
 work="$(mktemp -d "${TMPDIR:-/tmp}/cordiswarm-build.XXXXXXXX")"
+# macOS /var is a symlink. Keep npm's project root and the real package directory identical.
+work="$(cd -P "$work" && pwd -P)"
 image="$work/image"
 bundle="$image/CordiSwarm.app"
 bin="$bundle/Contents/MacOS"
@@ -43,7 +45,7 @@ for module in runtime web; do
     npm --prefix "$module" run build
 done
 cp runtime/package{,-lock}.json "$app/runtime/"
-npm --prefix "$app/runtime" ci --omit=dev --ignore-scripts --no-fund --no-audit
+(cd -P "$app/runtime" && npm ci --omit=dev --ignore-scripts --no-fund --no-audit)
 cp -R runtime/dist "$app/runtime/"
 cp -R web/dist "$app/web/"
 cp desktop/host.mjs "$app/"
