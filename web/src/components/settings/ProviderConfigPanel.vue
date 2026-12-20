@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * 供应商配置面板：全字段可自定义。
- * 数据来自 llm.* RPC，桌面版由 Windows 账户管理密钥。
+ * 数据来自 llm.* RPC，桌面版由操作系统管理密钥。
  */
 import { onMounted, ref } from 'vue';
 import { useLlm } from '../../stores/llm';

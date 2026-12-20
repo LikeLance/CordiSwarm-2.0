@@ -1843,10 +1843,21 @@ export async function startServer(opts: {
   const activeStreams = new Set<import("node:http").ServerResponse>();
 
   const server = createServer(async (req, res) => {
-    if (opts.desktopToken && req.headers["x-cordiswarm-desktop"] !== opts.desktopToken) {
-      res.writeHead(403);
-      res.end();
-      return;
+    if (opts.desktopToken) {
+      const authenticated = req.headers["x-cordiswarm-desktop"] === opts.desktopToken;
+      // WKWebView can set headers on the initial navigation only. Its cookie store is private to this window.
+      const mac = process.platform === "darwin";
+      const cookie = "cordiswarm=" + opts.desktopToken;
+      const validCookie = mac && req.headers.cookie?.split(/;\s*/).includes(cookie);
+      if (!authenticated && !validCookie) {
+        res.writeHead(403);
+        res.end();
+        return;
+      }
+      if (mac && authenticated && req.method === "GET") {
+        res.setHeader("Set-Cookie", cookie + "; Path=/; HttpOnly; SameSite=Strict");
+        res.setHeader("Content-Security-Policy", "connect-src 'self'; img-src 'self' data: blob: https:; frame-src 'none'");
+      }
     }
     const pathname = (req.url ?? "/").split("?")[0];
     // 跨源接入：允许 .design / web 前端在开发态访问控制面（生产同源 /rpc 亦兼容）

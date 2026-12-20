@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { ArrowRight, Check, ChevronDown, Cpu, KeyRound, LoaderCircle, X } from '@lucide/vue'
 import { rpc } from '../../lib/rpc'
+import { macDesktop } from '../../lib/desktop'
 import { useLlm } from '../../stores/llm'
 
 const emit = defineEmits<{ close: [] }>()
@@ -129,7 +130,8 @@ onMounted(() => {
         </label>
         <p v-if="error" role="alert">{{ error }}</p>
         <p v-else-if="hint" class="success" role="status"><Check :size="14"/> {{ hint }}</p>
-        <p class="note">{{ local ? '模型由本机 Ollama 提供，请先在本机准备所需模型。' : 'Windows 会为当前账户加密保存密钥。所选服务可能按用量收费。' }}</p>
+        <p class="note" v-if="local">模型由本机 Ollama 提供，请先在本机准备所需模型。</p>
+        <p class="note" v-else>{{ macDesktop ? '密钥将保存在 Mac 钥匙串中。' : 'Windows 会为当前账户加密保存密钥。' }}所选服务可能按用量收费。</p>
         <footer>
           <button type="button" class="later" @click="dialog?.close()">稍后配置</button>
           <button class="start" type="submit" :disabled="!ready || !model.trim()">{{ busy === 'save' ? '正在保存…' : '保存并进入工作台' }}<ArrowRight :size="16"/></button>

@@ -10,7 +10,9 @@ import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
 
-const app = resolve(process.argv[2], 'app')
+const mac = process.platform === 'darwin'
+const app = resolve(process.argv[2], mac ? 'Contents/Resources/app' : 'app')
+const node = mac ? resolve(process.argv[2], 'Contents/MacOS/node') : join(app, 'node.exe')
 const data = mkdtempSync(join(tmpdir(), 'cordi-desktop-'))
 const key = randomUUID()
 const output = resolve(import.meta.dirname, '../output/desktop')
@@ -35,8 +37,8 @@ const base = 'http://127.0.0.1:' + provider.address().port + '/v1'
 let host, browser
 async function launch(mode) {
   const token = randomUUID()
-  host = spawn(join(app, 'node.exe'), ['host.mjs'], {
-    cwd: app, windowsHide: true, env: { ...process.env, CORDISWARM_DESKTOP_HOME: data, PATH: process.env.WINDIR + '\\System32' },
+  host = spawn(node, ['host.mjs'], {
+    cwd: app, windowsHide: true, env: { ...process.env, CORDISWARM_DESKTOP_HOME: data, PATH: mac ? '/usr/bin:/bin' : process.env.WINDIR + '\\System32' },
     stdio: ['pipe', 'pipe', 'inherit']
   })
   host.stdin.write(token + '\n')
@@ -49,8 +51,11 @@ async function launch(mode) {
     assert.equal((await fetch(origin + '/health')).status, 403)
     const page = await browser.newPage({ viewport:{width:1360,height:870}, colorScheme:'dark' })
     page.setDefaultTimeout(12000)
-    await page.addInitScript(() => { window.chrome ??= {}; window.chrome.webview = {} })
-    await page.route(origin + '/**', route => route.continue({
+    await page.addInitScript(isMac => {
+      if (isMac) window.cordiMac = true
+      else { window.chrome ??= {}; window.chrome.webview = {} }
+    }, mac)
+    await page.route(origin + '/**', route => mac && !route.request().isNavigationRequest() ? route.continue() : route.continue({
       headers: {...route.request().headers(), 'x-cordiswarm-desktop': token}
     }))
     page.on('pageerror', error => console.error(error.message))
@@ -76,7 +81,7 @@ async function rpc(page, method, params = {}) {
   return reply.result
 }
 try {
-  browser = await chromium.launch({headless:true})
+  browser = await chromium.launch({headless:true, ...(mac && process.env.CI ? {channel:'chrome'} : {})})
   const page = await launch('setup')
   const dialog = page.getByRole('dialog', {name:'连接你的 AI 模型'})
   await dialog.waitFor()
@@ -94,7 +99,7 @@ try {
   await dialog.waitFor({state:'detached'})
   assert.equal((await rpc(page,'llm.status')).model, 'integration-model')
   assert.ok(!readFileSync(join(data,'store/llm-config.json'),'utf8').includes(key))
-  assert.ok(!readFileSync(join(data,'credentials.dat'),'utf8').includes(key))
+  if (!mac) assert.ok(!readFileSync(join(data,'credentials.dat'),'utf8').includes(key))
   await page.close()
   await stop()
   const second = await launch('app')
@@ -107,6 +112,11 @@ try {
   assert.equal(result.content,'protocol-ok',result.error)
   assert.equal(await second.locator('dialog[open]').count(),0)
   await rpc(second,'llm.provider.remove',{id:'compatible'})
+  await second.close()
+  await stop()
+  const third = await launch('app')
+  const list = await rpc(third, 'llm.providers')
+  assert.ok(!list.providers.some(p => p.id === 'compatible'))
   console.log('PASS: desktop access, model setup, 401, encrypted persistence, restart, compatible chat transport and provider removal')
 } finally {
   provider.close()
