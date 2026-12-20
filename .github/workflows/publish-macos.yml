@@ -1,0 +1,45 @@
+name: Publish tested macOS disk image
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Successful macOS desktop workflow run number from its URL'
+        type: string
+        required: true
+      tag:
+        description: 'Existing GitHub release tag'
+        type: string
+        required: true
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check the build and both Mac tests
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN: ${{ inputs.run_id }}
+        run: |
+          [[ "$RUN" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" | jq -e '
+            .path == ".github/workflows/macos.yml" and
+            .head_branch == "main" and .conclusion == "success" and
+            (.event == "push" or .event == "workflow_dispatch")'
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/jobs" | jq -e '
+            [.jobs[] | select(.conclusion == "success") | .name] |
+            contains(["verify (macos-15)", "verify (macos-15-intel)"])'
+      - name: Attach the verified DMG without replacing existing downloads
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN: ${{ inputs.run_id }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n CordiSwarm-macOS-universal -D build
+          gh release upload "$TAG" build/CordiSwarm-macOS-universal.dmg -R "$GITHUB_REPOSITORY"
