@@ -34,7 +34,7 @@ done
 for name in CordiSwarm KeyStore node; do
     lipo -create "$work/$name-arm64" "$work/$name-x86_64" -output "$bin/$name"
     chmod +x "$bin/$name"
-    lipo -verify_arch arm64 x86_64 "$bin/$name"
+    lipo "$bin/$name" -verify_arch arm64 x86_64
     codesign --force --sign - --timestamp=none "$bin/$name"
 done
 

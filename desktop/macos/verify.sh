@@ -11,7 +11,7 @@ ditto "$mount/CordiSwarm.app" "$bundle"
 hdiutil detach "$mount"
 codesign --verify --strict --deep "$bundle"
 for binary in CordiSwarm KeyStore node; do
-    lipo -verify_arch arm64 x86_64 "$bundle/Contents/MacOS/$binary"
+    lipo "$bundle/Contents/MacOS/$binary" -verify_arch arm64 x86_64
 done
 echo "Testing on $(uname -m)"
 "$bundle/Contents/MacOS/node" -p 'process.arch + " " + process.version'
