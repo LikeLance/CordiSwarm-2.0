@@ -13,7 +13,6 @@ using Microsoft.Web.WebView2.WinForms;
 [assembly: AssemblyTitle("CordiSwarm")]
 [assembly: AssemblyProduct("CordiSwarm")]
 [assembly: AssemblyCompany("LikeLance")]
-[assembly: AssemblyVersion("2.0.2.0")]
 
 sealed class Workbench : Form
 {

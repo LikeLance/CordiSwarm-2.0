@@ -11,6 +11,10 @@
 
 [查看发布说明与其他版本](https://github.com/LikeLance/CordiSwarm-2.0/releases) · [首次配置截图](./docs/acceptance/model-setup.png) · [从源码启动](#从源码启动)
 
+**可选更新**　使用 2.0.2 及更早版本的用户，请先退出应用，手动安装 2.0.3 或更新版本一次。此后桌面版会在启动后和持续打开期间每 12 小时检查一次 GitHub 正式版。可以选择下载、24 小时后再提醒或跳过此版本。应用不会自动下载安装包、安装或重启。
+
+「设置 → 运行时」可查看版本、关闭自动检查或主动检查更新。手动检查也能找回之前跳过的版本。检查时仅请求 GitHub 公开发布信息，不上传对话、文件或模型密钥。连接失败时可继续使用应用。
+
 **2.0.2 会话更新**　点击输入框旁的「新对话」或按 `Ctrl / ⌘ + Shift + O`，可在当前任务继续执行时另开会话。科研提问期间可以直接打字回答。左侧会话菜单提供「归档会话」和「删除会话」。归档可以恢复，删除会永久清除该会话的消息、事件记录和草稿，保留工作区文件和实验产物。升级前请退出正在运行的 CordiSwarm。
 
 两个安装包都自带 Node.js 和工作台。Mac 版使用系统 WebKit，尚未取得 Apple Developer ID 签名及公证。首次打开时若系统提示无法验证开发者，请核对来源并参阅 [Apple 关于安全打开 App 的说明](https://support.apple.com/zh-cn/102445)。Windows 版尚未进行代码签名，可能提示“未知发布者”。若缺少 Microsoft Edge WebView2，安装时需要联网。
@@ -107,6 +111,12 @@
 | `swarm.artifact.read` | 传入 `sessionId` 和 `artifactId`，核对原始内容 |
 
 ## 启动检查和开发
+
+### 发布新版桌面程序
+
+1. 完成改动后，更新 [desktop/release-notes.md](./desktop/release-notes.md)，在开头用 `- ` 写最多三条更新摘要。将 [desktop/version.txt](./desktop/version.txt) 改成更高的三段式版本号，例如 `2.0.4`。请把这两处修改和代码一起推送到 `main`。
+2. 在 [Prepare desktop release](https://github.com/LikeLance/CordiSwarm-2.0/actions/workflows/desktop-release.yml) 查看进度。Windows、Apple 芯片 Mac 和 Intel Mac 测试全部通过后，系统生成带两个安装包的草稿。如果修复了打包错误，可在同一页选择 Run workflow 从 main 重试。
+3. 在 [Releases](https://github.com/LikeLance/CordiSwarm-2.0/releases) 核对草稿的版本号、说明和两个安装包，设为最新正式版并点击 Publish release。普通代码提交、草稿和预发布版不会触发客户端提醒。已发布的版本请保留原安装包，下一次改动使用更高版本号。
 
 在 macOS 上安装 Xcode 和 Node.js 24，从 Git 仓库根目录运行 `bash desktop/macos/build.sh` 生成 `output/macos/CordiSwarm-macOS-universal.dmg`。运行 `bash desktop/macos/verify.sh` 可挂载安装包，复制到临时目录，使用隔离数据测试启动、模型设置与重启。浏览器测试需要 Playwright 的 Chromium。参见 [macOS 构建与双架构测试](./.github/workflows/macos.yml)。
 

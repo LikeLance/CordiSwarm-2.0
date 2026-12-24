@@ -14,6 +14,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { loadConfig, type RuntimeConfig } from "./config.ts";
+import { checkDesktopUpdate } from "./desktop-updates.ts";
 import { Kernel, type KernelContext } from "./kernel.ts";
 import { CapabilityRegistry } from "./capabilities/registry.ts";
 import { registerBuiltinCapabilities } from "./capabilities/builtins.ts";
@@ -1797,6 +1798,7 @@ function serveStatic(cfg: RuntimeConfig, req: import("node:http").IncomingMessag
 export async function startServer(opts: {
   port?: number;
   desktopToken?: string;
+  desktopVersion?: string;
   registry?: CapabilityRegistry;
   coordinator?: SwarmCoordinator;
   cfg?: RuntimeConfig;
@@ -1863,6 +1865,19 @@ export async function startServer(opts: {
       }
     }
     const pathname = (req.url ?? "/").split("?")[0];
+    if (opts.desktopToken && opts.desktopVersion && req.method === "GET" &&
+        (pathname === "/desktop/version" || pathname === "/desktop/update")) {
+      res.setHeader("Cache-Control", "no-store");
+      res.setHeader("Content-Type", "application/json");
+      try {
+        const update = pathname === "/desktop/update" ? await checkDesktopUpdate(opts.desktopVersion) : undefined;
+        res.end(JSON.stringify({ version: opts.desktopVersion, update }));
+      } catch {
+        res.writeHead(503);
+        res.end(JSON.stringify({ version: opts.desktopVersion }));
+      }
+      return;
+    }
     // 跨源接入：允许 .design / web 前端在开发态访问控制面（生产同源 /rpc 亦兼容）
     const cors = {
       "access-control-allow-origin": "*",

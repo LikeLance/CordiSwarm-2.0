@@ -1,0 +1,85 @@
+name: Prepare desktop release
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['desktop/version.txt']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    if: github.ref == 'refs/heads/main' && github.repository == 'LikeLance/CordiSwarm-2.0'
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: version
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (Get-Content desktop/version.txt -Raw).Trim()
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw "Use x.y.z in desktop/version.txt" }
+          $latest = gh api "repos/$env:GITHUB_REPOSITORY/releases/latest" --jq .tag_name
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot read current release' }
+          if ([version]$version -le [version]$latest.TrimStart('v')) { throw 'Increase the desktop version first' }
+          "tag=v$version" >> $env:GITHUB_OUTPUT
+
+  windows:
+    needs: version
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24.16.0'
+      - name: Build Windows installer
+        shell: pwsh
+        run: ./desktop/build.ps1
+      - name: Verify updates and packaged desktop
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          ./web/node_modules/.bin/playwright.cmd install chromium
+          npm.cmd --prefix runtime test -- tests/desktop-updates.test.ts
+          node web/scripts/verify-updates.mjs
+          $stage = Get-ChildItem -Path 'output/desktop/package-*/CordiSwarm.exe' | Select-Object -First 1
+          node desktop/smoke.mjs $stage.Directory.FullName
+      - uses: actions/upload-artifact@v6
+        with:
+          name: CordiSwarm-Windows-x64
+          path: output/desktop/CordiSwarm-Setup-x64.exe
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  macos:
+    needs: version
+    uses: ./.github/workflows/macos.yml
+
+  draft:
+    needs: [version, windows, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v7
+        with:
+          path: installers
+          merge-multiple: true
+      - name: Create draft for owner review
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          gh release create $env:TAG installers/CordiSwarm-Setup-x64.exe installers/CordiSwarm-macOS-universal.dmg --draft --target $env:GITHUB_SHA --title "CordiSwarm $env:TAG" --notes-file desktop/release-notes.md

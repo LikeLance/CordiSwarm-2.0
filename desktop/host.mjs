@@ -54,7 +54,8 @@ const keyStore = {
 const cfg = loadConfig({ repoRoot: root, storeDir, knowledgeDir, skillsDir: join(knowledgeDir, 'skills'), llmProvider: 'openai' })
 const firstRun = !existsSync(join(storeDir, 'llm-config.json'))
 const llm = new LlmProviderManager(cfg, keyStore)
-const handle = await startServer({ port: 0, desktopToken, cfg, llm })
+const desktopVersion = readFileSync(join(root, 'version.txt'), 'utf8').trim()
+const handle = await startServer({ port: 0, desktopToken, desktopVersion, cfg, llm })
 handle.services.sessions.recoverPendingTurns()
 console.log('CORDI_READY ' + handle.port + ' ' + (firstRun ? 'setup' : 'app'))
 // The parent closes its pipe on normal exit and on a crash.

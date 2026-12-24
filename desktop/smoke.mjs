@@ -49,6 +49,9 @@ async function launch(mode) {
     assert.equal(screen, mode)
     const origin = 'http://127.0.0.1:' + port
     assert.equal((await fetch(origin + '/health')).status, 403)
+    assert.equal((await fetch(origin + '/desktop/update')).status, 403)
+    const installed = await fetch(origin + '/desktop/version', { headers: { 'x-cordiswarm-desktop': token } })
+    assert.equal((await installed.json()).version, readFileSync(resolve(import.meta.dirname, 'version.txt'), 'utf8').trim())
     const page = await browser.newPage({ viewport:{width:1360,height:870}, colorScheme:'dark' })
     page.setDefaultTimeout(12000)
     await page.addInitScript(isMac => {

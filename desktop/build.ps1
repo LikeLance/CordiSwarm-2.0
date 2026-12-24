@@ -53,7 +53,11 @@ if (!$SkipBuild) {
 }
 # Only ship runtime dependencies, compiled UI, and tracked knowledge files.
 Copy-Item -LiteralPath $node -Destination "$app/node.exe"
-Copy-Item -LiteralPath "$PSScriptRoot/host.mjs" -Destination $app
+Copy-Item -LiteralPath "$PSScriptRoot/host.mjs", "$PSScriptRoot/version.txt" -Destination $app
+$appVersion = (Get-Content -LiteralPath "$app/version.txt" -Raw).Trim()
+if ($appVersion -notmatch '^\d+\.\d+\.\d+$') { throw 'desktop/version.txt 需要使用 x.y.z 版本号。' }
+(Get-Content -LiteralPath "$PSScriptRoot/app.manifest" -Raw).Replace('__VERSION__', $appVersion) | Set-Content "$out/app.manifest"
+'[assembly: System.Reflection.AssemblyVersion("' + $appVersion + '.0")]' | Set-Content "$out/version.cs"
 Copy-Item -LiteralPath runtime/package.json,runtime/package-lock.json -Destination "$app/runtime"
 npm.cmd --prefix "$app/runtime" ci --prefer-offline --omit=dev --no-audit --no-fund --ignore-scripts
 Copy-Item -LiteralPath runtime/dist -Destination "$app/runtime" -Recurse
@@ -70,7 +74,7 @@ foreach ($module in '@fontsource-variable/noto-sans-sc','@fontsource-variable/je
 $net = "$cache/wv/lib/net462"
 Copy-Item -LiteralPath "$net/Microsoft.Web.WebView2.Core.dll","$net/Microsoft.Web.WebView2.WinForms.dll","$cache/wv/runtimes/win-x64/native/WebView2Loader.dll" -Destination $stage
 & $csc /nologo /optimize+ /target:exe /platform:x64 "/out:$app\KeyStore.exe" /r:System.Security.dll "$PSScriptRoot\KeyStore.cs"
-& $csc /nologo /optimize+ /target:winexe /platform:x64 /codepage:65001 "/win32icon:$PSScriptRoot\CordiSwarm.ico" "/win32manifest:$PSScriptRoot\app.manifest" "/out:$stage\CordiSwarm.exe" /r:System.Windows.Forms.dll /r:System.Drawing.dll "/r:$stage\Microsoft.Web.WebView2.Core.dll" "/r:$stage\Microsoft.Web.WebView2.WinForms.dll" "$PSScriptRoot\CordiSwarm.cs"
+& $csc /nologo /optimize+ /target:winexe /platform:x64 /codepage:65001 "/win32icon:$PSScriptRoot\CordiSwarm.ico" "/win32manifest:$out\app.manifest" "/out:$stage\CordiSwarm.exe" /r:System.Windows.Forms.dll /r:System.Drawing.dll "/r:$stage\Microsoft.Web.WebView2.Core.dll" "/r:$stage\Microsoft.Web.WebView2.WinForms.dll" "$PSScriptRoot\CordiSwarm.cs" "$out\version.cs"
 
 # Generate uninstall commands strictly from the staged files. User data lives elsewhere.
 $items = Get-ChildItem -LiteralPath $stage -Recurse -Force
@@ -79,5 +83,5 @@ $commands = foreach ($item in ($items | Sort-Object { $_.FullName.Length } -Desc
     $verb + ' "$INSTDIR\' + [IO.Path]::GetRelativePath($stage, $item.FullName).Replace('$','$$') + '"'
 }
 $commands | Set-Content -LiteralPath "$out\cleanup.nsh" -Encoding utf8BOM
-& "$cache/nsis/makensis.exe" /V2 "/DSTAGE=$stage" "/DOUTPUT=$setup" "/DBOOTSTRAPPER=$bootstrapper" "/DCLEANUP=$out\cleanup.nsh" "$PSScriptRoot\installer.nsi"
+& "$cache/nsis/makensis.exe" /V2 "/DAPP_VERSION=$appVersion" "/DSTAGE=$stage" "/DOUTPUT=$setup" "/DBOOTSTRAPPER=$bootstrapper" "/DCLEANUP=$out\cleanup.nsh" "$PSScriptRoot\installer.nsi"
 Get-Item -LiteralPath $setup | Select-Object FullName,Length

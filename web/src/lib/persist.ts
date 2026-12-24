@@ -11,6 +11,7 @@ import type { Tab, Workspace } from './types';
 
 /** 需要持久化的 UI 状态子集（rest 均为派生/临时态） */
 export interface PersistedUI {
+  updates?: { automatic: boolean; skipped: string; remindVersion: string; remindAt: number };
   composers?: Record<string, ComposerState>;
   /** 主题：light / dark */
   theme: 'light' | 'dark';

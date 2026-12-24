@@ -13,6 +13,9 @@ resources="$bundle/Contents/Resources"
 app="$resources/app"
 mkdir -p "$bin" "$app"/{web,runtime,licenses}
 cp desktop/macos/Info.plist "$bundle/Contents/"
+version="$(tr -d '\r\n' < desktop/version.txt)"
+plutil -insert CFBundleShortVersionString -string "$version" "$bundle/Contents/Info.plist"
+plutil -insert CFBundleVersion -string "$version" "$bundle/Contents/Info.plist"
 plutil -lint "$bundle/Contents/Info.plist"
 xcrun swift desktop/macos/Icon.swift "$work/CordiSwarm.iconset"
 iconutil -c icns -o "$resources/CordiSwarm.icns" "$work/CordiSwarm.iconset"
@@ -48,7 +51,7 @@ cp runtime/package{,-lock}.json "$app/runtime/"
 (cd -P "$app/runtime" && npm ci --omit=dev --ignore-scripts --no-fund --no-audit)
 cp -R runtime/dist "$app/runtime/"
 cp -R web/dist "$app/web/"
-cp desktop/host.mjs "$app/"
+cp desktop/host.mjs desktop/version.txt "$app/"
 git archive HEAD -- knowledge scripts/np_knowledge.py scripts/np_run.py | tar -xf - -C "$app"
 for module in @fontsource-variable/{noto-sans-sc,jetbrains-mono} vue pinia @lucide/vue @vue-flow/{core,background,controls,minimap}; do
     for file in "web/node_modules/$module"/LICENSE*; do

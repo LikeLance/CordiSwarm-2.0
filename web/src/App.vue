@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import ModelSetup from './components/settings/ModelSetup.vue'
+import DesktopUpdateDialog from './components/settings/DesktopUpdateDialog.vue'
 import { desktop } from './lib/desktop'
 import WorkbenchShell from './components/WorkbenchShell.vue'
 import SwarmParticles from './components/ui/SwarmParticles.vue'
@@ -27,4 +28,5 @@ onMounted(() => {
   <!-- 单一外壳：左栏工作区会话页、中间会话页、右栏插件；画布与集群是中间区视图 -->
   <WorkbenchShell />
   <ModelSetup v-if="setup" @close="dismissSetup" />
+  <DesktopUpdateDialog v-if="desktop && !setup" />
 </template>
