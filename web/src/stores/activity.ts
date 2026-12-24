@@ -68,11 +68,12 @@ export const useActivity = defineStore('activity', () => {
     prefs.value[key] = list.includes(id) ? list.filter(x => x !== id) : [id, ...list]
   }
   function forget(id: string) {
-    for (const key of ['pins','stars','recent'] as const) {
-      prefs.value[key] = prefs.value[key].filter(item => item !== id)
-    }
-    delete prefs.value.seen[id]
-    if (prefs.value.monitor === id) prefs.value.monitor = ''
+    const old = prefs.value
+    const seen = { ...old.seen }
+    delete seen[id]
+    const keep = (item: string) => item !== id
+    prefs.value = { pins: old.pins.filter(keep), stars: old.stars.filter(keep), recent: old.recent.filter(keep),
+      monitor: old.monitor === id ? '' : old.monitor, seen }
     sessions.value = sessions.value.filter(item => item.id !== id)
   }
   let busy = false

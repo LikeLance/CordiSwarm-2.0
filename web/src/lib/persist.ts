@@ -106,14 +106,20 @@ export function retryUI() {
   if (Object.keys(unsaved).length) void patchUI({});
 }
 let pending: Partial<PersistedUI> = {};
+export function flushUI(): Promise<unknown> {
+  clearTimeout(saveTimer);
+  if (!Object.keys(pending).length) return writes;
+  const patch = pending;
+  pending = {};
+  return patchUI(patch);
+}
+
 export function saveUI(next: Partial<PersistedUI>): void {
   const plain = toPlain(next);
+  const switched = plain.sessionId !== undefined && plain.sessionId !== (memoryMirror.sessionId ?? '');
   Object.assign(memoryMirror, plain);
   Object.assign(pending, plain);
   clearTimeout(saveTimer);
-  saveTimer = window.setTimeout(() => {
-    const patch = pending;
-    pending = {};
-    void patchUI(patch);
-  }, 300);
+  if (switched) void flushUI();
+  else saveTimer = window.setTimeout(flushUI, 300);
 }

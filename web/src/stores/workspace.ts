@@ -9,7 +9,7 @@ import { defineStore } from 'pinia';
 import { ref, computed, markRaw, watch } from 'vue';
 import { rpc } from '../lib/rpc'
 import { sanitizeAnyText, sanitizeInternalText } from '../lib/sanitize';
-import { loadUI, saveUI, patchUI, UI_STORE_KEY, type ComposerState, type PersistedUI } from '../lib/persist';
+import { loadUI, saveUI, flushUI, patchUI, UI_STORE_KEY, type ComposerState, type PersistedUI } from '../lib/persist';
 import type {
   FlowNodeData,
   FlowEdgeData,
@@ -1233,10 +1233,12 @@ const cancelBusy = ref(false);
     if (!reply.ok) return reply.error || '删除会话失败，请稍后再试';
     opsError.value = '';
     delete composers.value[target];
+    if (sessionId.value === target) startNewSession();
+    saveUI({ composers: composers.value, sessionId: sessionId.value ?? '' });
+    await flushUI();
     historySessions.value = historySessions.value.filter(row => row.id !== target);
     archivedSessions.value = archivedSessions.value.filter(row => row.id !== target);
     searchResults.value = searchResults.value.filter(row => row.sessionId !== target);
-    if (sessionId.value === target) startNewSession();
     return '';
   }
 
