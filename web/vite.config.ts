@@ -13,6 +13,7 @@ export default defineConfig({
           groups: [
             { name: 'vue-vendor', test: /node_modules[\\/](vue|@vue|pinia)[\\/]/, priority: 30 },
             { name: 'flow-vendor', test: /node_modules[\\/]@vue-flow[\\/]/, priority: 20 },
+            { name: 'pdf-viewer', test: /node_modules[\\/]pdfjs-dist[\\/]/, priority: 25 },
             { name: 'vendor', test: /node_modules[\\/]/, priority: 10, minSize: 20000 },
           ],
         },
@@ -22,6 +23,7 @@ export default defineConfig({
   server: {
     // 开发期：/rpc 代理到 runtime（单进程托管时前端为同源，无需此配置）
     proxy: {
+      '/artifact': { target: process.env.RUNTIME_URL ?? 'http://127.0.0.1:8123', changeOrigin: true },
       '/rpc': {
         target: process.env.RUNTIME_URL ?? 'http://127.0.0.1:8123',
         changeOrigin: true,

@@ -6,7 +6,8 @@ import type { RuntimeConfig } from "../config.ts";
 import type { CapabilityPlugin, Provider } from "../capabilities/types.ts";
 import { npKnowledge } from "../bridge.ts";
 import { SwarmStore, hashFileSync } from "../swarm/store.ts";
-import { actionDigest, redactText, requireApproval } from "../swarm/approval.ts";
+import { documentBuffer } from "../shared/documents.ts";
+import { createApproval, actionDigest, redactText, requireApproval } from "../swarm/approval.ts";
 import { RuntimeError, shortId, resolveSessionPermission } from "../swarm/types.ts";
 import type { ResearchArtifact, SessionPermission, SessionSandbox, SourceReference } from "../swarm/types.ts";
 import type { EngineResult } from "./kb-engine.ts";
@@ -21,6 +22,7 @@ export interface AgentToolOptions {
   sessionId: string;
   /** 危险动作的审批摘要；未批准时返回 APPROVAL_REQUIRED。 */
   approvalDigest?: string;
+  signal?: AbortSignal;
 }
 
 /** 文件系统根与操作系统目录：danger-full-access 下仍拒绝访问。 */
@@ -69,6 +71,7 @@ export interface CommandRunResult {
   stdout: string;
   stderr: string;
   truncated: boolean;
+  artifacts?: ResearchArtifact[];
 }
 
 /** 工作区文件写入/删除或命令执行的审批摘要。 */
@@ -154,12 +157,15 @@ export function createAgentToolsPlugin(cfg: RuntimeConfig): CapabilityPlugin {
     return { root, absolute, relative: relative === "" ? "." : relative };
   };
 
-  const requireHighRiskApproval = (sessionId: string, digest: string, summary: string): void => {
+  const requireHighRiskApproval = (sessionId: string, digest: string, summary: string, tool?: { name: string; arguments: string }): void => {
     try {
-      requireApproval(store.readApprovals({ sessionId }), digest);
+      requireApproval(store.readApprovals({ sessionId }).filter(a => !a.executedAt && a.status !== "superseded" && !(a.tool && a.status === "rejected")), digest);
     } catch (error) {
       if (error instanceof RuntimeError && error.code === "APPROVAL_REQUIRED") {
-        throw new RuntimeError("APPROVAL_REQUIRED", `${summary} 需要审批 ${digest.slice(0, 12)}`);
+        const pending = store.readApprovals({ sessionId }).find(a => a.actionDigest === digest && a.status === "pending");
+        const id = pending?.id ?? shortId("approval");
+        if (!pending) store.upsertApproval({ ...createApproval({ id, sessionId, kind: "destructive", subjectVersion: 1, summary: redactText(summary), digest }), ...(tool ? { tool } : {}) });
+        throw new RuntimeError("APPROVAL_REQUIRED", summary + "，等待用户确认", id);
       }
       throw error;
     }
@@ -225,7 +231,7 @@ export function createAgentToolsPlugin(cfg: RuntimeConfig): CapabilityPlugin {
       });
     },
 
-    /** 写入工作区文件；覆盖已有文件必须携带审批摘要。 */
+    /** 写入工作区文件，覆盖已有文件必须先由用户确认。 */
     write(
       sessionId: string,
       relativePath: string,
@@ -239,10 +245,8 @@ export function createAgentToolsPlugin(cfg: RuntimeConfig): CapabilityPlugin {
       if (overwritten) {
         requireApprovalFlow(sessionId, "覆盖已有文件");
         const digest = toolActionDigest({ kind: "write", relativePath: target.relative, content });
-        if (opts.approvalDigest !== digest) {
-          throw new RuntimeError("APPROVAL_REQUIRED", `覆盖已有文件需要审批 ${digest.slice(0, 12)}`);
-        }
-        requireHighRiskApproval(sessionId, digest, "覆盖已有文件");
+        if (opts.approvalDigest && opts.approvalDigest !== digest) throw new RuntimeError("APPROVAL_REQUIRED", "写入请求已变更，请确认当前请求");
+        requireHighRiskApproval(sessionId, digest, "覆盖文件 " + target.relative, { name: "write", arguments: JSON.stringify({ path: relativePath, content }) });
       }
       mkdirSync(path.dirname(target.absolute), { recursive: true });
       writeFileSync(target.absolute, content, "utf8");
@@ -286,13 +290,23 @@ export function createAgentToolsPlugin(cfg: RuntimeConfig): CapabilityPlugin {
       requireApprovalFlow(sessionId, "执行命令");
       const target = resolveInside(sessionId, opts.cwd ?? ".");
       const digest = toolActionDigest({ kind: "command", command: executable, args, relativePath: target.relative, hostId: "local" });
-      if (opts.approvalDigest !== digest) {
-        throw new RuntimeError("APPROVAL_REQUIRED", `执行命令需要审批 ${digest.slice(0, 12)}`);
-      }
-      requireHighRiskApproval(sessionId, digest, `执行命令 ${executable}`);
+      if (opts.approvalDigest && opts.approvalDigest !== digest) throw new RuntimeError("APPROVAL_REQUIRED", "命令请求已变更，请确认当前请求");
+      requireHighRiskApproval(sessionId, digest, "执行命令 " + executable + " " + args.join(" "), { name: "command", arguments: JSON.stringify({ executable, args }) });
       mkdirSync(target.absolute, { recursive: true });
+      const snapshot = (): Map<string, string> => {
+        const files = new Map<string, string>();
+        const walk = (dir: string): void => { for (const entry of readdirSync(dir, { withFileTypes: true })) {
+          if (["node_modules", ".git", ".venv", "__pycache__"].includes(entry.name) || entry.isSymbolicLink()) continue;
+          const file = path.join(dir, entry.name);
+          if (entry.isDirectory()) walk(file);
+          else if (entry.isFile()) { const stat = statSync(file, { throwIfNoEntry: false }); if (stat) files.set(file, stat.size + ":" + stat.mtimeMs); }
+        } };
+        walk(target.absolute);
+        return files;
+      };
+      const before = snapshot();
       return await new Promise<CommandRunResult>((resolve, reject) => {
-        const child = spawn(executable, args, { cwd: target.absolute, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+        const child = spawn(executable, args, { cwd: target.absolute, windowsHide: true, stdio: ["ignore", "pipe", "pipe"], signal: opts.signal });
         let stdout = "";
         let stderr = "";
         let truncated = false;
@@ -324,16 +338,37 @@ export function createAgentToolsPlugin(cfg: RuntimeConfig): CapabilityPlugin {
         });
         child.on("close", (code) => {
           clearTimeout(timer);
-          resolve({
+          if (opts.signal?.aborted) return;
+          try { resolve({
             executable,
             args,
             exitCode: code,
             stdout: redactText(stdout),
             stderr: redactText(stderr),
             truncated,
-          });
+            artifacts: [...snapshot()].filter(([file, state]) => before.get(file) !== state).map(([file]) => registerFile({ sessionId, absolutePath: file, relativePath: path.relative(sessionRoot(sessionId), file).replace(/\\/g, "/"), kind: path.extname(file).toLowerCase() === ".pdf" ? "pdf" : "file" })),
+          }); } catch (error) { reject(error); }
         });
       });
+    },
+
+    async document(sessionId: string, input: { path: string; format: "pdf" | "docx"; title?: string; content: string }): Promise<{ artifact: ResearchArtifact; absolutePath: string }> {
+      requireWritableSandbox(sessionId, "生成文档");
+      if (input.format !== "pdf" && input.format !== "docx") throw new RuntimeError("INVALID_INPUT", "文档格式应为 pdf 或 docx");
+      if (typeof input.content !== "string" || !input.content.trim()) throw new RuntimeError("INVALID_INPUT", "文档正文不能为空");
+      const target = resolveInside(sessionId, input.path);
+      if (path.extname(target.absolute).toLowerCase() !== "." + input.format) throw new RuntimeError("INVALID_INPUT", "文件扩展名与文档格式不一致");
+      if (existsSync(target.absolute)) {
+        requireApprovalFlow(sessionId, "覆盖文档");
+        const digest = toolActionDigest({ kind: "write", relativePath: target.relative, content: JSON.stringify(input) });
+        requireHighRiskApproval(sessionId, digest, "覆盖文档 " + target.relative, { name: "document", arguments: JSON.stringify(input) });
+      }
+      const buffer = await documentBuffer(input);
+      mkdirSync(path.dirname(target.absolute), { recursive: true });
+      writeFileSync(target.absolute, buffer);
+      const artifact = registerFile({ sessionId, absolutePath: target.absolute, relativePath: target.relative, kind: input.format === "pdf" ? "pdf" : "file" });
+      if (input.format === "docx") { artifact.previewText = [input.title, input.content].filter(Boolean).join("\n\n"); store.registerArtifact(artifact); }
+      return { artifact, absolutePath: target.absolute };
     },
 
     /** 知识库检索：返回真实匹配结果并保存可追溯来源。 */
@@ -392,7 +427,7 @@ export function createAgentToolsPlugin(cfg: RuntimeConfig): CapabilityPlugin {
     name: "agent-tools",
     def: {
       service: "agent.tools",
-      methods: ["read", "list", "write", "remove", "command", "knowledge", "artifact"],
+      methods: ["read", "list", "write", "remove", "command", "document", "knowledge", "artifact"],
       description: "工作区文件、参数化命令、知识检索与产物访问",
     },
     panel: {

@@ -7,6 +7,8 @@ import { useWorkspace } from '../stores/workspace'
 import { usePlugins } from '../stores/plugins'
 import { desktop } from '../lib/desktop'
 import DesktopUpdateSettings from './settings/DesktopUpdateSettings.vue'
+import UserMemorySettings from './settings/UserMemorySettings.vue'
+import SpeechInputSettings from './settings/SpeechInputSettings.vue'
 import AgentExecutionSettings from './settings/AgentExecutionSettings.vue'
 import { useLlm } from '../stores/llm'
 import type { HistorySession } from '../stores/workspace'
@@ -460,7 +462,7 @@ function onDocumentPointer(event: MouseEvent): void {
 
 /** 每次切换设置分区时回到新分区的首项。 */
 const settingsOptions = ref<HTMLElement>()
-type SettingsSection = 'runtime' | 'providers' | 'appearance' | 'plugins'
+type SettingsSection = 'runtime' | 'providers' | 'appearance' | 'plugins' | 'memory'
 const settingsOpen = ref(false)
 const settingsSection = ref<SettingsSection>('runtime')
 const settingsTrigger = ref<HTMLButtonElement | null>(null)
@@ -470,6 +472,7 @@ const settingsSections: Array<{ id: SettingsSection; label: string; icon: Compon
   { id: 'providers', label: '供应商', icon: APP_ICONS.settings },
   { id: 'appearance', label: '外观', icon: APP_ICONS.brand },
   { id: 'plugins', label: '插件', icon: APP_ICONS.options },
+  { id: 'memory', label: '记忆', icon: APP_ICONS.memory },
 ]
 const themeChoices: Array<{ id: 'light' | 'dark' | 'system'; label: string }> = [
   { id: 'light', label: '浅色' },
@@ -1385,6 +1388,7 @@ async function submitGoal(): Promise<void> {
           <div class="cs-settings-options" ref="settingsOptions">
             <div v-if="settingsSection === 'runtime'" class="cs-settings-panel">
               <DesktopUpdateSettings v-if="desktop" />
+              <SpeechInputSettings />
               <AgentExecutionSettings />
               <div class="cs-setting-row"><span>运行时连接</span><strong :class="{ danger: !wb.online }">{{ wb.online ? 'Connected' : 'Offline' }}</strong></div>
               <div class="cs-setting-row"><span>Runtime 版本</span><strong>{{ wb.version || '—' }}</strong></div>
@@ -1394,6 +1398,7 @@ async function submitGoal(): Promise<void> {
               <div class="cs-setting-row"><span>最近刷新</span><strong>{{ wb.lastRefreshAt ? formatRelativeTime(wb.lastRefreshAt) : '—' }}</strong></div>
             </div>
 
+            <div v-else-if="settingsSection === 'memory'" class="cs-settings-panel"><UserMemorySettings /></div>
             <div v-else-if="settingsSection === 'providers'" class="cs-settings-panel">
               <ProviderConfigPanel />
             </div>

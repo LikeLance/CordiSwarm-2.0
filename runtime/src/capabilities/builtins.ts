@@ -1,6 +1,7 @@
 import { loadConfig, type RuntimeConfig } from "../config.ts";
 import type { CapabilityPlugin } from "./types.ts";
 import { CapabilityRegistry } from "./registry.ts";
+import { createUserMemoryPlugin } from "../plugins/user-memory.ts";
 import { createAgentToolsPlugin } from "../plugins/agent-tools.ts";
 import { createCheckersPlugin } from "../plugins/checkers.ts";
 import { createResearchResourcesPlugin } from "../plugins/research-resources.ts";
@@ -33,6 +34,7 @@ export type CapabilityFactory = (cfg: RuntimeConfig) => CapabilityPlugin;
 /** 内置能力的唯一登记表，server 与 swarm 共享同一装配顺序。 */
 export const BUILTIN_CAPABILITY_FACTORIES: readonly CapabilityFactory[] = [
   (cfg) => createAgentToolsPlugin(cfg),
+  (cfg) => createUserMemoryPlugin(cfg),
   () => createKbEnginePlugin(),
   () => createKbPrescanPlugin(),
   (cfg) => createKbPrinciplesPlugin(cfg),

@@ -134,6 +134,11 @@ sealed class Workbench : Form
             web.Settings.IsGeneralAutofillEnabled = false;
             web.Settings.AreHostObjectsAllowed = false;
             web.Settings.IsStatusBarEnabled = false;
+            web.PermissionRequested += (sender, e) => {
+                Uri requested;
+                if (e.PermissionKind == CoreWebView2PermissionKind.Microphone && Uri.TryCreate(e.Uri, UriKind.Absolute, out requested) && requested.Authority == origin.Authority)
+                    e.State = CoreWebView2PermissionState.Default;
+            };
             web.AddWebResourceRequestedFilter(origin.AbsoluteUri + "*", CoreWebView2WebResourceContext.All);
             web.WebResourceRequested += (s, e) => {
                 if (origin.IsBaseOf(new Uri(e.Request.Uri))) e.Request.Headers.SetHeader("X-CordiSwarm-Desktop", token);

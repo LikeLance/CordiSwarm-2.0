@@ -168,6 +168,16 @@ final class Workbench: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
         panel.beginSheetModal(for: window) { answer in completionHandler(answer == .OK ? panel.url : nil) }
     }
 
+    func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin,
+                 initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType,
+                 decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+        guard origin.host == "127.0.0.1", origin.port == base?.port, type == .microphone else {
+            decisionHandler(.deny)
+            return
+        }
+        decisionHandler(.prompt)
+    }
+
     func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
                  initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
         let panel = NSOpenPanel()

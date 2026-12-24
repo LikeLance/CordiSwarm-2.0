@@ -29,7 +29,7 @@ export interface AgentPreset {
 }
 
 /** 通用对话的全部工具名，预设从中取子集。 */
-const ALL_TOOLS = ["read", "list", "write", "command", "knowledge", "skill", "web_search", "web_fetch", "artifact", "team_spawn", "team_message", "team_status", "team_wait", "team_task_create", "team_task_retry", "team_fetch"];
+const ALL_TOOLS = ["read", "list", "write", "command", "document", "knowledge", "skill", "web_search", "web_fetch", "artifact", "team_spawn", "team_message", "team_status", "team_wait", "team_task_create", "team_task_retry", "team_fetch"];
 
 /** 科研路径使用的全部能力。 */
 const RESEARCH_CAPABILITIES = [
@@ -53,11 +53,11 @@ export const AGENT_PRESETS: readonly AgentPreset[] = [
   {
     id: "minimal",
     name: "极简",
-    description: "固定提示词与四个工作区工具：单文件、单命令的小改动，不检索知识库、不建团队。",
+    description: "固定提示词与文档、文件及命令工具：单文件、单命令的小改动，不检索知识库、不建团队。",
     order: 3,
     trust: "system",
     capabilities: ["agent-tools"],
-    tools: ["read", "list", "write", "command"],
+    tools: ["read", "list", "write", "command", "document"],
     systemPrompt:
       "你是 CordiSwarm 的极简助手。只做单点改动：读取或写入会话工作区文件、执行参数化命令；覆盖已有文件与执行命令需要用户批准，被拒绝时如实说明。不要检索知识库、不要创建团队、不要生成实验计划。",
     accessMode: "workspace-write",

@@ -322,6 +322,12 @@ const BINARY_CONTENT_TYPE: Partial<Record<ResearchArtifact["kind"], string>> = {
   checkpoint: "application/octet-stream",
 };
 
+function artifactMediaType(artifact: ResearchArtifact): string {
+  const ext = path.extname(artifact.relativePath).toLowerCase();
+  const types: Record<string, string> = { ".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif", ".svg": "image/svg+xml", ".html": "text/html; charset=utf-8", ".htm": "text/html; charset=utf-8", ".md": "text/plain; charset=utf-8", ".txt": "text/plain; charset=utf-8", ".csv": "text/csv; charset=utf-8", ".json": "text/plain; charset=utf-8", ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document", ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation", ".zip": "application/zip" };
+  return types[ext] ?? BINARY_CONTENT_TYPE[artifact.kind] ?? "text/plain; charset=utf-8";
+}
+
 /** 产物下载引用：归属校验后返回后端路径与内容类型。 */
 export function artifactDownload(input: { services: ResearchServices; sessionId: string; artifactId: string }): {
   artifact: ResearchArtifact;
@@ -338,8 +344,8 @@ export function artifactDownload(input: { services: ResearchServices; sessionId:
   return {
     artifact,
     file,
-    contentType: BINARY_CONTENT_TYPE[artifact.kind] ?? "application/octet-stream",
-    text: TEXT_ARTIFACT_KINDS.includes(artifact.kind),
+    contentType: artifactMediaType(artifact),
+    text: artifactMediaType(artifact).startsWith("text/") || TEXT_ARTIFACT_KINDS.includes(artifact.kind) && !/\.(pdf|png|jpe?g|gif|webp|svg|docx|xlsx|pptx|zip)$/i.test(artifact.relativePath),
   };
 }
 
@@ -399,6 +405,17 @@ async function route(
 ): Promise<unknown> {
   const p = (params ?? {}) as Record<string, unknown>;
   switch (method) {
+    case "user.memory.get":
+    case "user.memory.update":
+      return callPluginService(registry, ctx, "user-memory", method, method.endsWith(".update") ? [p] : []);
+    case "audio.transcribe": {
+      const settings = storeRead(cfg, "speech-input") as { provider?: string; model?: string; language?: string } | null;
+      return llm.transcribe({ provider: settings?.provider, model: settings?.model || "whisper-1", language: settings?.language || "zh", audio: requireString(p, "audio", method), mime: requireString(p, "mime", method) });
+    }
+    case "agent.session.execution-mode": {
+      if (p.executionMode !== "plan" && p.executionMode !== "goal") throw new RuntimeError("INVALID_INPUT", "执行模式应为 plan 或 goal");
+      return { session: services.sessions.setExecutionMode(requireString(p, "sessionId", method), p.executionMode) };
+    }
     case "agent.session.create": {
       const title = typeof p.title === "string" ? p.title : undefined;
       const workspaceId = typeof p.workspaceId === "string" ? p.workspaceId : undefined;
@@ -415,6 +432,7 @@ async function route(
         ...(sandbox === undefined ? {} : { sandbox }),
         ...(approval === undefined ? {} : { approval }),
         ...(mode === undefined ? {} : { mode }),
+        ...(p.executionMode === "plan" || p.executionMode === "goal" ? { executionMode: p.executionMode } : {}),
       });
       return { session };
     }
@@ -676,9 +694,10 @@ async function route(
         plan: view.plan,
         planVersion: view.plan?.version ?? null,
         run: view.run ? runView(view.run, services.store) : null,
-        approval: view.approval,
+        approval: view.approval ? { ...view.approval, tool: undefined } : null,
         messages: view.messages,
         artifactRefs: view.artifactRefs,
+        artifacts: services.store.readArtifacts({ sessionId }).map(({ id, relativePath, kind, bytes }) => ({ id, relativePath, kind, bytes })),
         lastSequence: view.lastSequence,
         nextMessageSequence: view.nextMessageSequence,
         hasMore: view.hasMore,
@@ -925,7 +944,8 @@ async function route(
         () => {
           const decided = decideApproval(approval, { decision, expectedDigest: actionDigest });
           services.store.upsertApproval(decided);
-          return { approval: decided, status: decided.status, actionDigest: decided.actionDigest };
+          services.sessions.resumeToolApproval(decided);
+          return { approval: { ...decided, tool: undefined }, status: decided.status, actionDigest: decided.actionDigest };
         },
       );
     }
@@ -969,7 +989,9 @@ async function route(
       if (!download.text) {
         return {
           artifact,
+          absolutePath: download.file,
           encoding: "binary" as const,
+          ...(artifact.previewText ? { previewText: artifact.previewText } : {}),
           contentType: download.contentType,
           hash: artifact.hash,
           bytes: artifact.bytes ?? null,
@@ -983,7 +1005,10 @@ async function route(
       const slice = buffer.subarray(offset, offset + limit);
       return {
         artifact,
+        absolutePath: download.file,
         encoding: "text" as const,
+        downloadPath: `/artifact/${encodeURIComponent(sessionId)}/${encodeURIComponent(artifactId)}`,
+        contentType: download.contentType,
         offset,
         nextOffset: offset + slice.length,
         totalBytes: buffer.length,
@@ -2158,6 +2183,8 @@ export async function startServer(opts: {
         res.writeHead(200, {
           "content-type": download.contentType,
           "content-length": buffer.length,
+          "content-disposition": (new URL(req.url ?? "/", "http://localhost").searchParams.has("download") ? "attachment" : "inline") + "; filename*=UTF-8''" + encodeURIComponent(path.basename(download.artifact.relativePath)),
+          ...(download.contentType.startsWith("text/html") || download.contentType === "image/svg+xml" ? { "content-security-policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:" } : {}),
           "x-artifact-hash": download.artifact.hash,
           ...cors,
         });
@@ -2230,6 +2257,7 @@ export async function startServer(opts: {
             reject(err);
             return;
           }
+          await services.sessions.shutdown();
           await services.runs.shutdown();
           await services.jobs.shutdown();
           await installers?.close();

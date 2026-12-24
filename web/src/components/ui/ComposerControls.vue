@@ -9,6 +9,7 @@ import { ref } from 'vue'
 import { useWorkspace } from '../../stores/workspace'
 import { APP_ICONS, ICON_SIZE, ICON_STROKE_WIDTH } from '../../lib/icons'
 import PopoverMenu from './PopoverMenu.vue'
+import SpeechInput from './SpeechInput.vue'
 import WorkspacePicker from './WorkspacePicker.vue'
 
 const ws = useWorkspace()
@@ -51,6 +52,8 @@ function onPicked(path: string, kind: 'file' | 'dir'): void {
     <button class="cs-composer-icon" type="button" aria-label="上传附件" title="上传附件：把工作区文件随消息提交" @click="pickerMode = 'file'">
       <component :is="APP_ICONS.attachment" :size="ICON_SIZE.sm" :stroke-width="ICON_STROKE_WIDTH" aria-hidden="true" />
     </button>
+
+    <SpeechInput />
 
     <WorkspacePicker
       v-if="pickerMode"

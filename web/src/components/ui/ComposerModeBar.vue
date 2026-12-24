@@ -34,8 +34,8 @@ const SANDBOX_LABELS: Record<PermissionSandbox, { label: string; description: st
 
 /** 审批策略文案（approval 契约取值为 ask / never）。 */
 const APPROVAL_LABELS: Record<PermissionApproval, { label: string; description: string }> = {
-  ask: { label: '需要确认', description: '写入与命令执行前先展示确认' },
-  never: { label: '从不询问', description: '不再确认，直接执行' },
+  ask: { label: '需要确认', description: '覆盖文件和执行命令前先确认' },
+  never: { label: '不请求审批', description: '需要审批的操作会被拒绝，可切回需要确认后执行' },
 }
 
 /** 当前沙箱档位：真实权限优先；新会话态用本地选择。 */
@@ -85,6 +85,12 @@ function chooseApproval(id: PermissionApproval): void {
 
 <template>
   <div class="composer-mode-bar">
+    <PopoverMenu label="执行模式" :title="ws.executionMode === 'plan' ? '计划模式' : '目标模式'" :panel-width="310">
+      <template #trigger><span>{{ ws.executionMode === 'plan' ? '计划模式' : '目标模式' }}</span><component :is="APP_ICONS.chevronDown" :size="14" /></template>
+      <button class="cs-menu-item" type="button" :disabled="ws.typing" :class="{ active: ws.executionMode === 'plan' }" @click="ws.setExecutionMode('plan')"><strong>计划模式</strong><small>读取与检索，制定方案，等待你切换后执行</small></button>
+      <button class="cs-menu-item" type="button" :disabled="ws.typing" :class="{ active: ws.executionMode === 'goal' }" @click="ws.setExecutionMode('goal')"><strong>目标模式</strong><small>按目标持续推进，执行工具并检查产物，可随时停止</small></button>
+      <small v-if="ws.typing" class="cs-menu-empty">停止当前轮次后可切换模式</small>
+    </PopoverMenu>
     <div class="cs-workmode" role="group" aria-label="会话工作模式">
       <button
         class="cs-workmode-btn"

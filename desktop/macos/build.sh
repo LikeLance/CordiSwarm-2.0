@@ -49,11 +49,11 @@ for module in runtime web; do
 done
 cp runtime/package{,-lock}.json "$app/runtime/"
 (cd -P "$app/runtime" && npm ci --omit=dev --ignore-scripts --no-fund --no-audit)
-cp -R runtime/dist "$app/runtime/"
+cp -R runtime/dist runtime/assets "$app/runtime/"
 cp -R web/dist "$app/web/"
 cp desktop/host.mjs desktop/version.txt "$app/"
 git archive HEAD -- knowledge scripts/np_knowledge.py scripts/np_run.py | tar -xf - -C "$app"
-for module in @fontsource-variable/{noto-sans-sc,jetbrains-mono} vue pinia @lucide/vue @vue-flow/{core,background,controls,minimap}; do
+for module in @fontsource-variable/{noto-sans-sc,jetbrains-mono} vue pinia @lucide/vue @vue-flow/{core,background,controls,minimap} pdfjs-dist; do
     for file in "web/node_modules/$module"/LICENSE*; do
         if [[ -f "$file" ]]; then cp "$file" "$app/licenses/${module//\//-}.txt"; fi
     done

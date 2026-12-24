@@ -5,6 +5,7 @@ import type { CapabilityRegistry } from "../capabilities/registry.ts";
 import type { LlmProviderManager } from "../providers/registry.ts";
 import type { ChatMessage, TokenUsage, ToolCall, ToolDefinition } from "../providers/types.ts";
 import { shortId } from "../shared/ids.ts";
+import { learnUserMemory, userMemoryContext } from "./user-memory.ts";
 import { readExecutionSettings } from "./execution-settings.ts";
 import { cleanSessionTitle, shouldSummarizeTitle, titlePrompt } from "./session-title.ts";
 import { SwarmStore } from "./store.ts";
@@ -234,7 +235,14 @@ export function isBoardTaskKind(value: unknown): value is BoardTaskKind {
   return typeof value === "string" && (BOARD_TASK_KINDS as readonly string[]).includes(value);
 }
 
+const PLAN_TOOLS = new Set(["read", "list", "knowledge", "skill", "web_search", "web_fetch", "artifact", "team_status"]);
+
+function isDocumentRequest(text: string): boolean {
+  return /(?:生成|输出|制作|导出|写|create|generate|export|write).{0,50}(?:pdf|word|docx|文档|报告|document|report)/i.test(text);
+}
+
 export const AGENT_TOOL_DEFINITIONS: ToolDefinition[] = [
+  { name: "document", description: "直接生成包含中文的 PDF 或 Word 文档并登记可预览附件，优先用于用户要求输出文档。无需用户手动打印，也无需本机 Python。", parameters: { type: "object", properties: { path: { type: "string" }, format: { type: "string", enum: ["pdf", "docx"] }, title: { type: "string" }, content: { type: "string", description: "完整文档正文，支持标题与分段" } }, required: ["path", "format", "content"] } },
   {
     name: "read",
     description: "读取会话工作区中的文件内容",
@@ -261,7 +269,6 @@ export const AGENT_TOOL_DEFINITIONS: ToolDefinition[] = [
       properties: {
         path: { type: "string" },
         content: { type: "string" },
-        approvalDigest: { type: "string", description: "覆盖已有文件时的审批摘要" },
       },
       required: ["path", "content"],
     },
@@ -274,7 +281,6 @@ export const AGENT_TOOL_DEFINITIONS: ToolDefinition[] = [
       properties: {
         executable: { type: "string" },
         args: { type: "array", items: { type: "string" } },
-        approvalDigest: { type: "string" },
       },
       required: ["executable"],
     },
@@ -487,6 +493,9 @@ export class AgentSessionService {
   /** 会话轮次事件流：增量、工具与轮次状态按会话广播。 */
   readonly stream = new SessionStreamHub();
   /** 正在执行的轮次：供视图与停止按钮判断运行状态。 */
+  private readonly awaitedApprovals = new Map<string, (approved: boolean) => void>();
+  private closing = false;
+  private readonly resumedApprovals = new Set<string>();
   private readonly turns = new Map<string, { turnId: string; startedAt: string }>();
 
   constructor(opts: {
@@ -524,6 +533,7 @@ export class AgentSessionService {
     approval?: string;
     /** 会话模式；缺省 general，project_init 默认使用 planner 预设 */
     mode?: SessionMode;
+    executionMode?: "plan" | "goal";
     clientRequestId?: string;
   } = {}): Session {
     const now = new Date().toISOString();
@@ -560,6 +570,7 @@ export class AgentSessionService {
     const session: Session = {
       id: shortId("sess"),
       mode,
+      executionMode: input.executionMode ?? "goal",
       presetId: preset.id,
       accessMode: accessModeOfSandbox(sandbox),
       sandbox,
@@ -579,6 +590,49 @@ export class AgentSessionService {
     });
     void this.fireHook("SessionStart", session.id, { source: "startup" });
     return session;
+  }
+
+  setExecutionMode(sessionId: string, executionMode: "plan" | "goal"): Session {
+    const session = this.store.readSession(sessionId);
+    if (!session) throw new RuntimeError("NOT_FOUND", "会话不存在");
+    if (this.processing.has(sessionId) || this.controllers.has(sessionId) || this.queues.has(sessionId)) throw new RuntimeError("VERSION_CONFLICT", "请先停止当前轮次，再切换执行模式");
+    const next = { ...session, executionMode, updatedAt: new Date().toISOString() };
+    this.store.upsertSession(next);
+    return next;
+  }
+
+  async shutdown(): Promise<void> {
+    this.closing = true;
+    for (const controller of this.controllers.values()) controller.abort();
+    await this.drain();
+  }
+
+  resumeToolApproval(approval: Approval): void {
+    const waiting = this.awaitedApprovals.get(approval.id);
+    if (waiting) {
+      waiting(approval.status === "approved");
+      return;
+    }
+    if (this.closing || approval.executedAt || !approval.tool || approval.status !== "approved" || this.resumedApprovals.has(approval.id)) return;
+    this.resumedApprovals.add(approval.id);
+    const previous = this.queues.get(approval.sessionId) ?? Promise.resolve();
+    const next = previous.then(async () => {
+      if (this.closing || this.store.readApproval(approval.id)?.executedAt) return;
+      const active = this.beginTurn(approval.sessionId);
+      const controller = new AbortController();
+      this.controllers.set(approval.sessionId, controller);
+      try {
+        const turn = await this.executeTool(approval.sessionId, { id: approval.id, ...approval.tool! }, controller.signal);
+        this.store.upsertApproval({ ...approval, executedAt: new Date().toISOString() });
+        this.appendMessage(approval.sessionId, "tool", approval.tool!.name + "：" + turn.content);
+        const session = this.store.readSession(approval.sessionId);
+        if (session && !controller.signal.aborted) await this.handleGeneral(session, [{ id: approval.id, sessionId: session.id, sequence: 0, kind: "user", content: "用户已确认上一项操作，真实执行结果如下。请据此继续完成原始请求并返回产物，已成功执行的步骤请复用。\n" + turn.content, receivedAt: new Date().toISOString() }], true);
+      } finally {
+        if (this.controllers.get(approval.sessionId) === controller) this.controllers.delete(approval.sessionId);
+        if (this.turns.get(approval.sessionId)?.turnId === active.turnId) this.endTurn(approval.sessionId, active.turnId);
+      }
+    }).catch(error => this.appendStatus(approval.sessionId, "恢复执行失败：" + String(error))).finally(() => { this.resumedApprovals.delete(approval.id); if (this.queues.get(approval.sessionId) === next) this.queues.delete(approval.sessionId); });
+    this.queues.set(approval.sessionId, next);
   }
 
   /** 切换会话的 agent 预设：下一轮起按新预设组装提示词、工具与能力。 */
@@ -870,6 +924,7 @@ export class AgentSessionService {
       });
       return { messageId: status.id, sequence: status.sequence, acceptedAt, kind: "status" };
     }
+    learnUserMemory(this.cfg.storeDir, input.text);
     const attachments = (input.attachments ?? []).map((item) => this.attachToWorkspace(session.id, item.path));
     const message = this.store.appendMessage({
       id: shortId("msg"),
@@ -1065,11 +1120,11 @@ export class AgentSessionService {
   }
 
   private async process(sessionId: string): Promise<void> {
-    if (this.processing.has(sessionId)) return;
+    if (this.closing || this.processing.has(sessionId)) return;
     this.failures.delete(sessionId);
     this.processing.add(sessionId);
     try {
-      for (;;) {
+      while (!this.closing) {
         const session = this.store.readSession(sessionId);
         if (!session) return;
         const cursor = session.processedMessageSequence ?? 0;
@@ -1082,7 +1137,9 @@ export class AgentSessionService {
         const latest = this.store.readSession(sessionId);
         if (!latest) return;
         const initPhase = latest.mode === "project_init" ? latest.init?.phase : undefined;
-        if (latest.mode === "project_init" && initPhase !== "created") {
+        if (latest.executionMode === "plan" || isDocumentRequest(userMessages.map(m => m.content).join("\n"))) {
+          await this.handleGeneral(latest, userMessages);
+        } else if (latest.mode === "project_init" && initPhase !== "created") {
           await this.handleProjectInit(latest, userMessages.map((message) => message.content));
         } else if (latest.mode === "research" || latest.teamId) {
           const inputs = userMessages.map(message => message.content);
@@ -1324,16 +1381,17 @@ export class AgentSessionService {
   }
 
   /** 通用路径：真实模型工具循环；模型不可用时如实反馈错误。 */
-  private async handleGeneral(session: Session, incoming: SessionMessage[]): Promise<void> {
+  private async handleGeneral(session: Session, incoming: SessionMessage[], resuming = false): Promise<void> {
     const inputs = incoming.map(message => message.content);
-    this.store.addSessionStats(session.id, { turns: inputs.length });
+    if (!resuming) this.store.addSessionStats(session.id, { turns: inputs.length });
     const text = inputs.join("\n");
     const preset = resolveAgentPreset(this.store.readSession(session.id)?.presetId ?? session.presetId);
     const analysis = analyzeResearchGoal(this.recentUserTexts(session.id));
     const internalMember = this.cluster.memberOfSession(session.id)?.kind === "subagent";
     // 子会话收到的是已派发的团队任务，直接执行任务，不把任务文本重新分流为新的科研计划。
     // minimal 等预设不参与科研分流，只走通用工具循环
-    const research = !internalMember && preset.research && analysis.isResearch;
+    const artifactRequest = isDocumentRequest(text);
+    const research = !resuming && !artifactRequest && session.executionMode !== "plan" && !internalMember && preset.research && analysis.isResearch;
     if (research && !analysis.complete) {
       this.markResearch(session, analysis);
       return;
@@ -1349,7 +1407,6 @@ export class AgentSessionService {
       this.appendStatus(session.id, "通用对话未接入模型供应商：请先在设置中选择可用供应商并确认 llm.status。");
       return;
     }
-    const toolTurns: ChatMessage[] = [];
     const attachments = incoming.flatMap(message => message.attachments ?? []);
     const userTurn = attachments.length === 0
       ? text
@@ -1366,17 +1423,17 @@ export class AgentSessionService {
     const messages: ChatMessage[] = [
       {
         role: "system",
-        content: preset.systemPrompt + "\n用户指定了回复语言时遵循其要求，否则用用户本轮提问的语言回答，保留代码、命令和文件名原文。结合最近的对话理解追问，区分已经完成的操作与仍待执行的步骤。",
+        content: preset.systemPrompt + "\n用户指定了回复语言时遵循其要求，否则用用户本轮提问的语言回答，保留代码、命令和文件名原文。结合最近的对话理解追问，区分已经完成的操作与仍待执行的步骤。" + userMemoryContext(this.cfg.storeDir) + (session.executionMode === "plan" ? "\n当前为计划模式。只进行读取、检索和方案制定，列出步骤、产物和待确认事项，等待用户切换目标模式后执行。" : "\n当前为目标模式。持续调用工具直到完成用户目标，自行检查真实产物。命令审批由运行时暂停等待并在用户确认后自动恢复，不要反复请求同一动作。用户需要 PDF 或 Word 时优先调用 document 工具交付真实文件。"),
       },
       ...history,
       { role: "user", content: userTurn },
-      ...toolTurns,
     ];
 
     const permission = this.permissionOf(session.id, preset.accessMode);
     const tools = AGENT_TOOL_DEFINITIONS
       .filter((tool) => preset.tools.includes(tool.name))
-      .filter((tool) => permission.sandbox !== "read-only" || (tool.name !== "write" && tool.name !== "command"));
+      .filter((tool) => session.executionMode !== "plan" || PLAN_TOOLS.has(tool.name))
+      .filter((tool) => permission.sandbox !== "read-only" || !["write", "command", "document"].includes(tool.name));
     if (tools.length === 0) {
       this.appendStatus(session.id, `预设 ${preset.id} 没有可调用工具`);
       return;
@@ -1391,7 +1448,7 @@ export class AgentSessionService {
     let roundLimit = 0;
     try {
       for (let round = 0; ; round += 1) {
-        if (controller.signal.aborted) break;
+        if (this.closing || controller.signal.aborted) break;
         roundLimit = readExecutionSettings(this.cfg.storeDir).toolRoundLimit;
         if (roundLimit > 0 && round >= roundLimit) break;
         const result = await this.streamRound({
@@ -1447,6 +1504,10 @@ export class AgentSessionService {
             detail: truncateText(turn.content, 300),
           });
           this.appendMessage(session.id, "tool", `${call.name}：${turn.content}`);
+          if (!turn.ok && turn.content === "用户拒绝了该操作") {
+            this.appendMessage(session.id, "assistant", "已按你的选择取消该操作，未继续执行。");
+            return;
+          }
           messages.push({
             role: "tool",
             content: turn.content,
@@ -1599,6 +1660,7 @@ export class AgentSessionService {
       };
     }
     let streamed = false;
+    let reasoning = "";
     const result = await llm.chatStreamWithTools(messages, tools, { signal, sessionId: session.id }, (event) => {
       if (event.type === "content_delta" && event.delta) {
         streamed = true;
@@ -1608,10 +1670,12 @@ export class AgentSessionService {
       }
       if (event.type === "reasoning_delta" && event.delta) {
         streamed = true;
+        reasoning += event.delta;
         this.stream.publish(session.id, { type: "message_delta", turnId, messageId, kind: "reasoning", delta: event.delta });
       }
     });
     if (result.ok) {
+      if (reasoning && !/<think(?:ing)?>/i.test(result.content)) this.appendMessage(session.id, "reasoning", reasoning);
       return {
         ok: true,
         content: result.content,
@@ -1790,8 +1854,9 @@ export class AgentSessionService {
     signal?: AbortSignal,
   ): Promise<ToolTurn> {
     const permission = this.permissionOf(sessionId);
+    if (this.store.readSession(sessionId)?.executionMode === "plan" && !PLAN_TOOLS.has(call.name)) return { call, ok: false, content: "计划模式仅允许读取与检索，请切换到目标模式后执行" };
     // 只读沙箱不暴露写入与命令；违规调用直接拒绝并留下真实状态。
-    if ((call.name === "write" || call.name === "command") && permission.sandbox === "read-only") {
+    if (["write", "command", "document"].includes(call.name) && permission.sandbox === "read-only") {
       const reason = `沙箱为 read-only：已拒绝 ${call.name} 调用，未写入或执行任何内容。`;
       this.appendStatus(sessionId, reason);
       return { call, ok: false, content: `调用失败：ACCESS_DENIED ${reason}` };
@@ -1818,8 +1883,9 @@ export class AgentSessionService {
     let service = `agent.tools.${call.name}`;
     if (call.name === "read") params.push(args.path, { offset: args.offset, limit: args.limit });
     else if (call.name === "list") params.push(typeof args.path === "string" ? args.path : ".");
-    else if (call.name === "write") params.push(args.path, args.content, { sessionId, approvalDigest: args.approvalDigest });
-    else if (call.name === "command") params.push(args.executable, args.args ?? [], { sessionId, approvalDigest: args.approvalDigest });
+    else if (call.name === "write") params.push(args.path, args.content, { sessionId });
+    else if (call.name === "command") params.push(args.executable, args.args ?? [], { sessionId, signal });
+    else if (call.name === "document") params.push(args);
     else if (call.name === "knowledge") params.push(args.query);
     else if (call.name === "skill") {
       const skillId = typeof args.skillId === "string" ? args.skillId.trim() : "";
@@ -1839,10 +1905,38 @@ export class AgentSessionService {
 
     try {
       const result = await registry.call(service, params);
+      const command = result as { exitCode?: number | null };
+      if (call.name === "command" && command.exitCode !== 0) return { call, ok: false, content: redactText(JSON.stringify(result)).slice(0, 8000) };
       return { call, ok: true, content: redactText(JSON.stringify(result)).slice(0, 8000) };
     } catch (error) {
       const message = redactText(error instanceof Error ? error.message : String(error));
       const code = error instanceof RuntimeError ? error.code : "";
+      if (code === "APPROVAL_REQUIRED" && permission.approval !== "never" && signal && !signal.aborted) {
+        const pending = error instanceof RuntimeError && error.approvalId ? this.store.readApproval(error.approvalId) : null;
+        if (pending?.status === "pending" && pending.tool && pending.sessionId === sessionId) {
+          try {
+            const approved = await new Promise<boolean>(resolve => {
+              const finish = (value: boolean) => { signal.removeEventListener("abort", onAbort); resolve(value); };
+              const onAbort = () => {
+                if (!this.closing) this.store.upsertApproval({ ...pending, status: "superseded", decidedAt: new Date().toISOString() });
+                finish(false);
+              };
+              this.awaitedApprovals.set(pending.id, finish);
+              signal.addEventListener("abort", onAbort, { once: true });
+              this.appendStatus(sessionId, "等待确认操作，批准后自动继续执行");
+              this.stream.publish(sessionId, { type: "tool", state: "approval", name: call.name, toolCallId: call.id });
+              if (signal.aborted) onAbort();
+            });
+            if (approved && !signal.aborted) {
+              const result = await this.invokeTool(sessionId, call, args, argsError, signal);
+              const decided = this.store.readApproval(pending.id);
+              if (decided) this.store.upsertApproval({ ...decided, executedAt: new Date().toISOString() });
+              return result;
+            }
+            return { call, ok: false, content: signal.aborted ? "操作已停止" : "用户拒绝了该操作" };
+          } finally { this.awaitedApprovals.delete(pending.id); }
+        }
+      }
       if (permission.approval === "never" && code === "APPROVAL_REQUIRED") {
         this.appendStatus(sessionId, `审批策略为 never：已拒绝 ${call.name}，未发起审批请求。`);
       }

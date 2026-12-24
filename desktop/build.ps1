@@ -61,13 +61,14 @@ if ($appVersion -notmatch '^\d+\.\d+\.\d+$') { throw 'desktop/version.txt 需要
 Copy-Item -LiteralPath runtime/package.json,runtime/package-lock.json -Destination "$app/runtime"
 npm.cmd --prefix "$app/runtime" ci --prefer-offline --omit=dev --no-audit --no-fund --ignore-scripts
 Copy-Item -LiteralPath runtime/dist -Destination "$app/runtime" -Recurse
+Copy-Item -LiteralPath runtime/assets -Destination "$app/runtime" -Recurse
 Copy-Item -LiteralPath web/dist -Destination "$app/web" -Recurse
 git archive --format=tar "--output=$out/content.tar" HEAD -- knowledge scripts/np_knowledge.py scripts/np_run.py
 tar -xf "$out/content.tar" -C $app
 Copy-Item -LiteralPath "$cache/node-$version.txt" -Destination "$notices/Node.txt"
 Copy-Item -LiteralPath "$cache/wv/LICENSE.txt" -Destination "$notices/WebView2.txt"
 Copy-Item -LiteralPath "$cache/wv/NOTICE.txt" -Destination "$notices/WebView2-NOTICE.txt"
-foreach ($module in '@fontsource-variable/noto-sans-sc','@fontsource-variable/jetbrains-mono','vue','pinia','@lucide/vue','@vue-flow/core','@vue-flow/background','@vue-flow/controls','@vue-flow/minimap') {
+foreach ($module in '@fontsource-variable/noto-sans-sc','@fontsource-variable/jetbrains-mono','vue','pinia','@lucide/vue','@vue-flow/core','@vue-flow/background','@vue-flow/controls','@vue-flow/minimap','pdfjs-dist') {
     $license = Get-ChildItem "web/node_modules/$module" -File -Filter 'LICENSE*' | Select-Object -First 1
     if ($license) { Copy-Item -LiteralPath $license.FullName -Destination "$notices/$($module.Replace('/','-')).txt" }
 }

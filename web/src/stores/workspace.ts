@@ -329,6 +329,7 @@ export interface SessionViewReply {
   approval: SessionApprovalView | null;
   messages: SessionServerMessage[];
   artifactRefs: string[];
+  artifacts?: Array<{ id: string; relativePath: string; kind: string; bytes?: number; summary?: string }>;
   lastSequence: number;
   nextMessageSequence: number;
   hasMore: boolean;
@@ -441,6 +442,8 @@ const cancelBusy = ref(false);
 
   /** Agent 预设：会话创建时按选中的预设组装提示词、工具与能力 */
   const agentPresets = ref<AgentPresetOption[]>([]);
+  const executionMode = ref<"plan" | "goal">("goal");
+  const sessionArtifacts = ref<Array<{ id: string; relativePath: string; kind: string; bytes?: number; summary?: string }>>([]);
   const selectedPresetId = ref('standard');
   const sessionPresetId = ref<string | null>(null);
 
@@ -870,6 +873,8 @@ const cancelBusy = ref(false);
     sessionInit.value = (view.session as { init?: Record<string, unknown> } | undefined)?.init ?? null;
     pendingClarification.value = view.pendingClarification ?? [];
     artifactRefs.value = view.artifactRefs ?? [];
+    sessionArtifacts.value = view.artifacts ?? [];
+    executionMode.value = (view.session as { executionMode?: string }).executionMode === "plan" ? "plan" : "goal";
     // 增量合并：按 id 就地更新，保留分页加载的更早消息与流式占位
     messages.value = mergeServerMessages(messages.value, (view.messages ?? []).map(projectServerMessage));
     const turn = (view as { turn?: { running?: boolean } }).turn;
@@ -887,6 +892,17 @@ const cancelBusy = ref(false);
     if (view.session?.title && view.session.title !== '新会话') activeTaskTitle.value = view.session.title;
   }
 
+  async function setExecutionMode(mode: "plan" | "goal"): Promise<void> {
+    if (typing.value) return;
+    if (sessionId.value) {
+      const origin = navigation;
+      const reply = await rpc.call("agent.session.execution-mode", { sessionId: sessionId.value, executionMode: mode });
+      if (origin !== navigation || !reply.ok) return;
+    }
+    executionMode.value = mode;
+    void patchUI({ executionMode: mode });
+  }
+
   /** 首次发送时创建共享空会话。 */
   async function ensureSession(): Promise<string> {
     if (sessionId.value) return sessionId.value;
@@ -897,6 +913,7 @@ const cancelBusy = ref(false);
         title: activeTaskTitle.value.trim() || '新会话',
         ...(sessionWorkspaceId.value ? { workspaceId: sessionWorkspaceId.value } : {}),
         presetId: selectedPresetId.value,
+        executionMode: executionMode.value,
         ...(workMode.value === 'research' ? { mode: 'project_init', presetId: 'planner' } : {}),
         accessMode: selectedAccessMode.value,
         sandbox: selectedSandbox.value,
@@ -1004,11 +1021,13 @@ const cancelBusy = ref(false);
     if (event.kind === 'reasoning') parts.reasoning += delta;
     else parts.text += delta;
     streamingParts.set(id, parts);
+    const parsed = splitThinkingEnvelope(parts.text);
+    const reasoning = [parts.reasoning, parsed.reasoning].filter(Boolean).join('\n');
     const row: ChatMsg = {
       id,
       type: 'agent',
-      text: parts.text,
-      ...(parts.reasoning ? { reasoning: parts.reasoning } : {}),
+      text: parsed.text,
+      ...(reasoning ? { reasoning } : {}),
       time: nowTime(),
     };
     const index = messages.value.findIndex((message) => message.id === id);
@@ -1083,6 +1102,10 @@ const cancelBusy = ref(false);
             }
             if (type === 'message') {
               applyServerMessage(event.message as SessionServerMessage);
+              return;
+            }
+            if (type === 'tool' && (event.state === 'approval' || (event.state === 'ok' && ['document', 'write', 'command'].includes(String(event.name))))) {
+              void refreshSession();
               return;
             }
             if (type === 'turn_state') {
@@ -1542,6 +1565,7 @@ const cancelBusy = ref(false);
     lastSyncedAt.value = null;
     sessionRun.value = null;
     artifactRefs.value = [];
+    sessionArtifacts.value = [];
     // 会话切换：轮次流与运行投影一起重置，避免旧会话事件落到新会话
     turnSubscriptionGeneration += 1;
     turnSubscription?.abort();
@@ -1606,6 +1630,7 @@ const cancelBusy = ref(false);
     sessionInit.value = null;
     pendingClarification.value = [];
     artifactRefs.value = [];
+    sessionArtifacts.value = [];
     messages.value = [];
     activeTaskTitle.value = '';
     saveUI({ sessionId: '' });
@@ -1980,6 +2005,7 @@ const cancelBusy = ref(false);
     if (saved.contextItems) contextItems.value = saved.contextItems;
     if (saved.viewMode) viewMode.value = saved.viewMode;
     if (!navigation && !sendInFlight && !sessionId.value && saved.sessionId) sessionId.value = saved.sessionId;
+    if (saved.executionMode) executionMode.value = saved.executionMode;
     if (saved.presetId) selectedPresetId.value = saved.presetId;
     if (saved.viewOptions) viewOptions.value = { ...viewOptions.value, ...saved.viewOptions };
     if (saved.workflows && Object.keys(saved.workflows).length > 0) {
@@ -2101,6 +2127,7 @@ const cancelBusy = ref(false);
     loadSidebarView, saveSidebarView, renameSession, forkSession, archiveSession, restoreSession, deleteSession,
     loadArchived, searchSessions, browseDirectories, renameRuntimeWorkspace, removeRuntimeWorkspace,
     runtimeWorkspaces, sessionWorkspaceId, refreshWorkspaces, addRuntimeWorkspace, selectSessionWorkspace,
+    executionMode, setExecutionMode, sessionArtifacts,
     agentPresets, selectedPresetId, sessionPresetId, refreshPresets, choosePreset,
     selectedAccessMode, sessionAccessMode, chooseAccessMode, permission, setPermission,
     draftText, pendingAttachments, attachPath, removeAttachment, clearAttachments,

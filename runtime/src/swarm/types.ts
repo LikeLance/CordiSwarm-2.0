@@ -441,6 +441,7 @@ export interface MessageAttachment {
 export interface Session {
   id: string;
   mode: SessionMode;
+  executionMode?: "plan" | "goal";
   teamId?: string;
   /** Agent 预设：决定系统提示词、工具集与可挂载能力。 */
   presetId?: string;
@@ -628,6 +629,8 @@ export type ApprovalStatus = "pending" | "approved" | "rejected" | "superseded";
 
 /** 一条审批：绑定主体版本与动作摘要，参数变化须重新确认。 */
 export interface Approval {
+  tool?: { name: string; arguments: string };
+  executedAt?: string;
   id: string;
   sessionId: string;
   teamId?: string;
@@ -786,6 +789,7 @@ export type ResearchArtifactKind =
 
 /** 一个已登记产物；通用产物归属 session，科研产物附加 team/run/版本。 */
 export interface ResearchArtifact {
+  previewText?: string;
   id: string;
   sessionId: string;
   hostId: string;
@@ -882,8 +886,11 @@ export type RuntimeErrorCode =
 export class RuntimeError extends Error {
   readonly code: RuntimeErrorCode;
 
-  constructor(code: RuntimeErrorCode, message: string) {
+  readonly approvalId?: string;
+
+  constructor(code: RuntimeErrorCode, message: string, approvalId?: string) {
     super(message);
+    this.approvalId = approvalId;
     this.name = "RuntimeError";
     this.code = code;
   }

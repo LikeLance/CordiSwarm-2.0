@@ -207,6 +207,6 @@ export function redactValue<T>(value: T, extra: Iterable<string> = []): T {
 
 /** 对错误统一脱敏并保持 RuntimeError 的错误码。 */
 export function redactError(error: unknown): Error {
-  if (error instanceof RuntimeError) return new RuntimeError(error.code, redactText(error.message));
+  if (error instanceof RuntimeError) return new RuntimeError(error.code, redactText(error.message), error.approvalId);
   return new Error(redactText(error instanceof Error ? error.message : String(error)));
 }

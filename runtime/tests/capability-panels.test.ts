@@ -14,7 +14,7 @@ import type { CapabilityPlugin } from "../src/capabilities/types.ts";
 
 /** 内置能力按注册顺序排列的名称。 */
 const BUILTIN_NAMES = [
-  "agent-tools",
+  "agent-tools", "user-memory",
   "kb-engine",
   "kb-prescan",
   "kb-principles",

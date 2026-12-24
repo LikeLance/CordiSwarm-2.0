@@ -7,6 +7,7 @@ import { createServer } from 'node:http'
 import { createInterface } from 'node:readline'
 import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { tmpdir } from 'node:os'
 import assert from 'node:assert/strict'
 
@@ -84,6 +85,13 @@ async function rpc(page, method, params = {}) {
   return reply.result
 }
 try {
+  const { documentBuffer } = await import(pathToFileURL(join(app, 'runtime/dist/shared/documents.js')).href)
+  for (const format of ['pdf', 'docx']) {
+    const bytes = await documentBuffer({format, title:'中文报告', content:'安装包文档生成检查'})
+    assert.ok(bytes.length > 2000)
+    assert.equal(bytes.subarray(0,format === 'pdf' ? 5 : 2).toString(), format === 'pdf' ? '%PDF-' : 'PK')
+  }
+  console.log('PASS packaged PDF and Word with Chinese text')
   browser = await chromium.launch({headless:true, ...(mac && process.env.CI ? {channel:'chrome'} : {})})
   const page = await launch('setup')
   const dialog = page.getByRole('dialog', {name:'连接你的 AI 模型'})

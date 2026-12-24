@@ -563,6 +563,26 @@ export class LlmProviderManager {
     };
   }
 
+  async transcribe(input: { provider?: string; model: string; audio: string; mime: string; language?: string }): Promise<{ text: string }> {
+    const preset = input.provider ? this.catalog.find(p => p.id === input.provider) : this.preset();
+    if (!preset) throw new Error("语音转写供应商不存在，请在设置中重新选择");
+    const apiKey = resolveApiKey(this.cfg, preset, this.runtimeKeys, this.storedKeyOf(preset.id));
+    if (preset.requiresKey && !apiKey) throw new Error("语音转写供应商尚未配置 API Key");
+    const bytes = Buffer.from(input.audio, "base64");
+    if (!bytes.length || bytes.length > 25 * 1024 * 1024) throw new Error("录音为空或超过 25 MB");
+    const form = new FormData();
+    const extension = input.mime.includes("mp4") ? "m4a" : input.mime.includes("ogg") ? "ogg" : "webm";
+    form.append("file", new Blob([bytes], { type: input.mime }), "recording." + extension);
+    form.append("model", input.model);
+    if (input.language && input.language !== "auto") form.append("language", input.language);
+    const endpoint = (input.provider ? preset.baseUrl : this.cfg.llmBaseUrl || preset.baseUrl).replace(/\/$/, "") + "/audio/transcriptions";
+    const response = await fetch(endpoint, { method: "POST", headers: { ...(preset.headers ?? {}), ...(apiKey ? { Authorization: "Bearer " + apiKey } : {}) }, body: form, signal: AbortSignal.timeout(120000) });
+    if (!response.ok) throw new Error("语音转写失败（HTTP " + response.status + "），请确认供应商支持语音转写及所选模型");
+    const result = await response.json() as { text?: string };
+    if (typeof result.text !== "string") throw new Error("转写接口没有返回文本");
+    return { text: result.text };
+  }
+
   private resolveModel(): string {
     return this.selectedModel || this.cfg.llmModel || this.preset().defaultModel;
   }

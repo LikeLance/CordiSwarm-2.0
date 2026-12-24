@@ -180,7 +180,11 @@ describe("AgentSessionService", () => {
         },
       }],
     };
-    for (let round = 0; round < 4; round += 1) llmQueue.push(structuredClone(toolCall));
+    for (let round = 0; round < 4; round += 1) {
+      const step = structuredClone(toolCall);
+      step.choices[0]!.message.tool_calls[0]!.function.arguments = JSON.stringify({ path: `loop-${round}.txt`, content: "循环产出" });
+      llmQueue.push(step);
+    }
     llmQueue.push({ choices: [{ message: { content: "最终回答正文：基于四次写入的工具结果汇总。" } }] });
 
     await send(sessionId, "反复写笔记", "req-cap");
@@ -198,7 +202,7 @@ describe("AgentSessionService", () => {
     expect(assistants.at(-1)?.content).toContain("最终回答正文");
     expect(messages.some((message) => message.kind === "status" && message.content.includes("你设置的上限（4 轮"))).toBe(true);
     expect(messages.filter((message) => message.kind === "tool")).toHaveLength(4);
-    const file = path.join(dir, "workspaces", sessionId, "loop.txt");
+    const file = path.join(dir, "workspaces", sessionId, "loop-3.txt");
     expect(existsSync(file)).toBe(true);
   });
 

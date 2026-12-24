@@ -23,7 +23,7 @@ describe("agent 预设定义", () => {
       "standard",
     ]);
     const minimal = getAgentPreset("minimal");
-    expect(minimal?.tools).toEqual(["read", "list", "write", "command"]);
+    expect(minimal?.tools).toEqual(["read", "list", "write", "command", "document"]);
     expect(minimal?.capabilities).toEqual(["agent-tools"]);
     expect(minimal?.research).toBe(false);
 
@@ -33,6 +33,7 @@ describe("agent 预设定义", () => {
       "list",
       "write",
       "command",
+      "document",
       "knowledge",
       "skill",
       "web_search",
@@ -117,7 +118,7 @@ describe("agent 预设 RPC", () => {
     for (const id of ["planner", "executor", "auditor"]) {
       const preset = presets.find((item) => item.id === id);
       expect(preset).toMatchObject({ research: true, accessMode: "workspace-write", trust: "system" });
-      expect((preset?.tools as unknown[]).length).toBe(16);
+      expect(preset?.tools).toEqual(getAgentPreset("standard")?.tools);
     }
   });
 

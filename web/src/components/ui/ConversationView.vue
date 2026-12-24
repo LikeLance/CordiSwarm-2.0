@@ -17,7 +17,6 @@ import { APP_ICONS, ICON_SIZE, ICON_STROKE_WIDTH } from '../../lib/icons'
 import { parseMarkdown, type MarkdownBlock } from '../../lib/markdown'
 import MarkdownFlowchart from './MarkdownFlowchart.vue'
 import { sanitizeInternalText } from '../../lib/sanitize'
-import { rpc } from '../../lib/rpc'
 import LlmControls from './LlmControls.vue'
 import ComposerControls from './ComposerControls.vue'
 import ComposerAttachments from './ComposerAttachments.vue'
@@ -25,6 +24,7 @@ import ConversationStats from './ConversationStats.vue'
 import ComposerModeBar from './ComposerModeBar.vue'
 import ProjectInitPanel from '../ProjectInitPanel.vue'
 import { useTeamCluster } from '../../stores/team-cluster'
+import ArtifactGallery from './ArtifactGallery.vue'
 import PlanReviewCard from './PlanReviewCard.vue'
 import RunControlBar from './RunControlBar.vue'
 import ClusterWorkspace from '../cluster/ClusterWorkspace.vue'
@@ -74,7 +74,8 @@ type FlowState = 'running' | 'ok' | 'error' | 'stopped'
 /** 一行渲染项：所有行共用同一形状，模板只按 kind 分流。 */
 interface RenderRow {
   key: string
-  kind: 'user' | 'reasoning' | 'assistant' | 'tool' | 'product' | 'status' | 'context'
+  children?: RenderRow[]
+  kind: 'user' | 'reasoning' | 'assistant' | 'tool' | 'product' | 'status' | 'context' | 'process'
   message: ChatMsg
   /** 连续 assistant/工具组的时间戳只在组首显示。 */
   showTime?: boolean
@@ -146,6 +147,25 @@ const rows = computed<RenderRow[]>(() => {
   return out
 })
 
+const displayRows = computed<RenderRow[]>(() => {
+  const result: RenderRow[] = []
+  let group: RenderRow[] = []
+  const flush = () => {
+    if (!group.length) return
+    const lastAssistant = group.reduce((last, row, i) => row.kind === 'assistant' ? i : last, -1)
+    const finalIndex = lastAssistant >= 0 && !group.slice(lastAssistant + 1).some(row => row.kind === 'tool') ? lastAssistant : -1
+    const alert = group.slice().reverse().find(row => row.kind === 'status' && /失败|未接入|已停止|不可用|被拒绝|达到你设置的上限/.test(row.message.text))
+    const process = group.filter((row, i) => i !== finalIndex && row !== alert)
+    if (process.length) result.push({ ...process[0]!, key: process[0]!.key + ':process', kind: 'process', children: process, running: ws.typing && group.includes(rows.value.at(-1)!) })
+    if (finalIndex >= 0) result.push(group[finalIndex]!)
+    if (alert) result.push(alert)
+    group = []
+  }
+  for (const row of rows.value) { if (row.kind === 'user') { flush(); result.push(row) } else group.push(row) }
+  flush()
+  return result
+})
+
 /** 纯文本行：去掉标记后取第一行作为摘要。 */
 function summarize(text: string, max = 96): string {
   const flat = text.replace(/\s+/g, ' ').replace(/[*\x60#>]/g, '').trim()
@@ -155,49 +175,6 @@ function summarize(text: string, max = 96): string {
 function firstLine(text: string): string {
   const newline = text.indexOf('\n')
   return (newline === -1 ? text : text.slice(0, newline)).replaceAll('**', '')
-}
-
-function isApprovalRequired(msg: ChatMsg): boolean {
-  return /APPROVAL_REQUIRED/.test(msg.text ?? msg.params ?? '')
-}
-
-function extractDigest(msg: ChatMsg): string {
-  const m = /([a-f0-9]{8,})\s*$/.exec(msg.text ?? msg.params ?? '')
-  return m?.[1] ?? ''
-}
-
-function approveToolCall(msg: ChatMsg) {
-  const digest = extractDigest(msg)
-  if (!digest) return
-  void rpc.call('agent.approval.resolve', {
-    sessionId: ws.sessionId,
-    approvalId: `tool-${digest}`,
-    actionDigest: digest,
-    decision: 'approve',
-    clientRequestId: `approval-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-  }).then(() => ws.refreshSession())
-}
-
-function rejectToolCall(msg: ChatMsg) {
-  const digest = extractDigest(msg)
-  if (!digest) return
-  void rpc.call('agent.approval.resolve', {
-    sessionId: ws.sessionId,
-    approvalId: `tool-${digest}`,
-    actionDigest: digest,
-    decision: 'reject',
-    clientRequestId: `approval-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-  }).then(() => ws.refreshSession())
-}
-
-function latestLine(text: string): string {
-  const visible = text.trimEnd()
-  const newline = visible.lastIndexOf('\n')
-  return (newline === -1 ? visible : visible.slice(newline + 1)).replaceAll('**', '')
-}
-
-function reasoningSummary(row: RenderRow): string {
-  return row.running ? latestLine(row.message.reasoning ?? '') : firstLine(row.message.reasoning ?? '')
 }
 
 /** 标题层级映射到真实标签，h4 以上不再降级。 */
@@ -763,12 +740,12 @@ watch(
             ws.approvalBusy（工具审批进行中）。
           -->
           <template
-            v-for="row in rows"
+            v-for="row in displayRows"
             :key="row.key"
             v-memo="[
               row.kind, row.message, row.running, row.state,
               row.message.text, row.message.reasoning, row.message.time,
-              ws.viewOptions.showTime, ws.approvalBusy, copiedId === row.message.id,
+              ws.viewOptions.showTime, ws.approvalBusy, copiedId === row.message.id, row.children,
             ]"
           >
             <div v-if="row.kind === 'user'" class="cs-message-row is-user">
@@ -785,47 +762,12 @@ watch(
               </div>
             </div>
 
-            <details v-else-if="row.kind === 'reasoning'" class="cs-message-row is-reasoning cs-reasoning" :class="{ running: row.running }">
-              <summary>
-                <span class="cs-reasoning-lead"><component :is="APP_ICONS.brand" :size="ICON_SIZE.xs" :stroke-width="ICON_STROKE_WIDTH" aria-hidden="true" /></span>
-                <span class="cs-reasoning-title">已思考</span>
-                <span class="cs-flow-sep" aria-hidden="true" />
-                <span class="cs-reasoning-summary" :data-follow-end="row.running || undefined">
-                  <span class="cs-reasoning-text">{{ reasoningSummary(row) }}</span>
-                </span>
-                <component :is="APP_ICONS.chevronDown" class="cs-reasoning-caret" :size="ICON_SIZE.xs" :stroke-width="ICON_STROKE_WIDTH" aria-hidden="true" />
-              </summary>
-              <p>{{ row.message.reasoning }}</p>
+            <details v-else-if="row.kind === 'process'" class="cs-message-row cs-process" :data-running="row.running || undefined">
+              <summary><span>{{ row.running ? '正在思考与执行' : '思考与执行过程' }}</span><small>{{ row.children?.length }} 项</small><component :is="APP_ICONS.chevronDown" :size="14" /></summary>
+              <div class="cs-process-body"><details v-for="item in row.children" :key="item.key" class="cs-process-step"><summary>{{ item.kind === 'reasoning' ? '思考' : item.kind === 'tool' ? (item.message.method || '工具执行') : item.kind === 'assistant' ? '执行说明' : item.kind === 'context' ? '上下文' : item.kind === 'product' ? '运行产物' : '状态' }}</summary><pre>{{ item.kind === 'reasoning' ? item.message.reasoning : item.kind === 'tool' ? item.message.params || item.message.text : item.message.text }}</pre></details></div>
             </details>
 
-            <div v-else-if="row.kind === 'context'" class="cs-message-row is-flow cs-context-row">
-              <span class="cs-flow-lead"><component :is="APP_ICONS.memory" :size="ICON_SIZE.xs" :stroke-width="ICON_STROKE_WIDTH" aria-hidden="true" /></span>
-              <span class="cs-context-title">上下文注入 · {{ row.message.source?.name }}</span>
-              <span v-if="row.message.source?.summary" class="cs-context-summary">{{ row.message.source.summary }}</span>
-            </div>
-
-            <div v-else-if="row.kind === 'tool' || row.kind === 'product' || row.kind === 'status'" class="cs-message-row is-flow">
-              <details class="cs-flow-details">
-                <summary class="cs-flow-row" :data-state="row.state">
-                  <span v-if="row.kind === 'status'" class="cs-flow-lead"><span class="cs-flow-dot" aria-hidden="true" /></span>
-                  <span v-else class="cs-flow-lead"><component :is="row.kind === 'tool' ? APP_ICONS.code : APP_ICONS.book" :size="ICON_SIZE.xs" :stroke-width="ICON_STROKE_WIDTH" aria-hidden="true" /></span>
-                  <span v-if="row.kind !== 'status'" class="cs-flow-title">{{ row.kind === 'tool' ? row.message.method : '运行产物' }}</span>
-                  <span v-if="row.kind !== 'status'" class="cs-flow-sep" aria-hidden="true" />
-                  <span class="cs-flow-summary" :class="{ 'is-mono': row.kind === 'product' }">{{ row.kind === 'tool' ? summarize(row.message.params ?? '') : row.kind === 'product' ? (row.message.file || row.message.text) : summarize(row.message.text) }}</span>
-                  <component :is="APP_ICONS.chevronDown" class="cs-reasoning-caret" :size="ICON_SIZE.xs" aria-hidden="true" />
-                </summary>
-                <pre v-if="row.kind === 'tool'">{{ row.message.method }}{{ row.message.params ? '\n' + row.message.params : '' }}</pre>
-                <pre v-else-if="row.kind === 'product'">{{ [row.message.file, row.message.text].filter(Boolean).join('\n') }}</pre>
-                <pre v-else>{{ row.message.text }}</pre>
-              </details>
-              <div v-if="row.kind === 'tool' && isApprovalRequired(row.message)" class="cs-flow-approval">
-                <span class="cs-approval-digest">{{ extractDigest(row.message) }}</span>
-                <div class="cs-approval-actions">
-                  <button type="button" class="cs-approval-btn is-approve" :disabled="ws.approvalBusy" @click="approveToolCall(row.message)">批准</button>
-                  <button type="button" class="cs-approval-btn is-reject" :disabled="ws.approvalBusy" @click="rejectToolCall(row.message)">拒绝</button>
-                </div>
-              </div>
-            </div>
+            <p v-else-if="row.kind === 'status'" class="cs-message-row cs-turn-notice" role="status">{{ row.message.text }}</p>
 
             <article v-else class="cs-message-row is-assistant cs-assistant-message" :data-streaming="row.running || undefined">
               <div class="cs-assistant-text">
@@ -877,9 +819,11 @@ watch(
             <ProjectInitPanel :key="(ws.sessionId ?? 'new') + ':' + (Array.isArray(init?.entries) ? init.entries.length : 0)" variant="inline" :init="init" :busy="initBusy || ws.typing" :error="initError"
               @confirm="emit('confirm')" @draft="emit('draft')" @answer="(text) => ws.sendMessage(text)" @exit="emit('exit')" />
           </div>
+          <section v-if="ws.sessionApproval?.status === 'pending' && ws.sessionApproval.kind !== 'plan'" class="cs-tool-approval" aria-label="待确认操作"><strong>执行前需要确认</strong><pre>{{ ws.sessionApproval.summary }}</pre><div><button type="button" :disabled="ws.approvalBusy" @click="ws.resolveApproval('approve')">允许并继续</button><button type="button" :disabled="ws.approvalBusy" @click="ws.resolveApproval('reject')">拒绝</button></div><small>确认后自动执行原操作，无需重新发送命令。</small></section>
+          <ArtifactGallery />
           <PlanReviewCard />
           <!-- 运行状态行：跟着整轮，位于消息列末，不随步骤闪烁 -->
-          <p v-if="ws.typing" class="cs-turn-status cs-running-line" role="status" aria-live="polite">
+          <p v-if="ws.typing && ws.sessionApproval?.status !== 'pending'" class="cs-turn-status cs-running-line" role="status" aria-live="polite">
           <span class="cs-turn-status-text">正在处理<span class="cs-typing-dots" aria-hidden="true"><i /><i /><i /></span></span>
           <span v-if="showElapsed" class="cs-turn-status-clock" aria-hidden="true">{{ elapsedLabel }}</span>
           </p>
@@ -935,6 +879,8 @@ watch(
 </template>
 
 <style scoped>
+.cs-turn-notice{font-size:13px;color:var(--color-ink-2);line-height:1.6;overflow-wrap:anywhere}.cs-process{margin:8px 0;color:var(--color-ink-3);font-size:12px;border:1px solid var(--color-stroke-1);border-radius:12px;background:var(--color-surface-0)}.cs-process>summary{display:flex;align-items:center;gap:10px;cursor:pointer;padding:10px 12px;list-style:none}.cs-process>summary::-webkit-details-marker{display:none}.cs-process>summary>small{color:var(--color-ink-4)}.cs-process>summary>svg{margin-left:auto;transition:transform .15s}.cs-process[open]>summary>svg{transform:rotate(180deg)}.cs-process-body{padding:0 12px 12px;max-height:50dvh;overflow:auto}.cs-process-step{padding:6px 0;border-top:1px solid var(--color-stroke-1)}.cs-process-step>summary{cursor:pointer;color:var(--color-ink-2)}.cs-process-step pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.65 var(--font-mono);max-height:36dvh;overflow:auto}.cs-tool-approval{padding:14px;border:1px solid var(--color-accent);border-radius:12px;margin:10px 0;display:grid;gap:10px;font-size:13px}.cs-tool-approval pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:160px;overflow:auto;margin:0}.cs-tool-approval>div{display:flex;gap:8px}.cs-tool-approval button{padding:7px 12px;border:1px solid var(--color-stroke-2);border-radius:8px;color:var(--color-ink-1);background:var(--color-surface-2);cursor:pointer}.cs-tool-approval button:first-child{background:var(--color-accent);color:var(--color-on-accent)}.cs-tool-approval small{color:var(--color-ink-3)}
+
 .cs-conversation { --chat-w: clamp(680px, 62%, 920px); --row-gap: 10px; --flow-gap: 6px; --cs-composer-clearance: 16px; position: relative; display: grid; height: 100%; min-height: 0; overflow: hidden; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--color-surface-1); backdrop-filter: blur(22px) saturate(140%); -webkit-backdrop-filter: blur(22px) saturate(140%); color: var(--color-ink-1); }
 .cs-conversation.is-compact { --row-gap: 8px; }
 .cs-conversation { --font-sans:system-ui,"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans SC Variable",sans-serif; }

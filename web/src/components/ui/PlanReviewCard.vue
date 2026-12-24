@@ -15,7 +15,7 @@ const workbench = useWorkbench()
 
 const plan = computed(() => ws.sessionPlan)
 const approval = computed(() => ws.sessionApproval)
-const pending = computed(() => approval.value?.status === 'pending' && plan.value !== null)
+const pending = computed(() => approval.value?.status === 'pending' && approval.value.kind !== 'destructive' && plan.value !== null)
 const run = computed(() => ws.sessionRun)
 const clarification = computed(() => ws.pendingClarification)
 
