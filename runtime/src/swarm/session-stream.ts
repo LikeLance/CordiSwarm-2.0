@@ -81,6 +81,12 @@ export class SessionStreamHub {
     };
   }
 
+  clear(sessionId: string): void {
+    this.buffers.delete(sessionId);
+    this.counters.delete(sessionId);
+    this.listeners.delete(sessionId);
+  }
+
   /** 当前订阅者数量（诊断与测试用）。 */
   subscriberCount(sessionId: string): number {
     return this.listeners.get(sessionId)?.size ?? 0;

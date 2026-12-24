@@ -33,7 +33,7 @@ import ResultsPanel from '../workbench/ResultsPanel.vue'
 import MemorySystem from '../memory/MemorySystem.vue'
 
 const props = defineProps<{ initActive?: boolean; init: Record<string, unknown> | null; initBusy?: boolean; initError?: string }>()
-const emit = defineEmits<{ (event: 'confirm'): void; (event: 'draft'): void; (event: 'exit'): void }>()
+const emit = defineEmits<{ (event: 'confirm'): void; (event: 'draft'): void; (event: 'exit'): void; (event: 'new-session'): void }>()
 
 const ws = useWorkspace()
 
@@ -47,6 +47,13 @@ const subagentCount = computed(() => {
   return counts && counts.subagents > 0 ? counts.subagents : 0
 })
 const draft = computed({ get: () => ws.draftText, set: value => { ws.draftText = value } })
+const input = ref<HTMLTextAreaElement>()
+const placeholder = computed(() => {
+  if (ws.typing) return '继续输入，发送后排入下一轮'
+  if (props.initActive && props.init?.phase === 'awaiting_approval') return '输入修改意见，或在上方确认项目纲领'
+  if (props.initActive && props.init?.pending) return '直接回答上方问题，或选择卡片中的选项'
+  return '继续对话，Shift + Enter 换行'
+})
 const activeTab = ref<'对话' | '轨迹' | '实验结果' | '上下文' | '集群协同' | '会话画布' | '记忆系统'>('对话')
 defineExpose({ showTab: (key: '实验结果' | '会话画布' | '集群协同' | '对话') => { activeTab.value = key } })
 watch(() => ws.sessionId, () => { activeTab.value = '对话' })
@@ -57,6 +64,8 @@ const fillTab = computed(() => ['集群协同', '会话画布', '记忆系统'].
 const listEl = ref<HTMLElement | null>(null)
 const columnEl = ref<HTMLElement | null>(null)
 const pinned = ref(true)
+const question = ref<HTMLElement>()
+const pendingQuestion = computed(() => (props.init?.pending as { question?:string } | undefined)?.question)
 const copiedId = ref<string | null>(null)
 
 /** 工具行状态；Runtime 未报告状态时按已结束呈现。 */
@@ -121,6 +130,7 @@ const rows = computed<RenderRow[]>(() => {
       return
     }
     if (message.type === 'agent') {
+      if (index === lastIndex && props.initActive && pendingQuestion.value && message.text === pendingQuestion.value && !ws.typing) return
       const running = ws.typing && index === lastIndex && !message.text
       if (message.reasoning && ws.viewOptions.showReasoning) {
         out.push({ key: message.id + ':reasoning', kind: 'reasoning', message, running, state: 'ok', showTime: isGroupHead })
@@ -439,14 +449,18 @@ function send() {
   const value = draft.value.trim()
   if (!value) return
   draft.value = ''
+  activeTab.value = '对话'
+  input.value?.focus()
   void ws.sendMessage(value)
 }
 
-function autoGrow(el: Event) {
-  const target = el.target as HTMLTextAreaElement
+function autoGrow() {
+  const target = input.value
+  if (!target) return
   target.style.height = 'auto'
-  target.style.height = Math.min(target.scrollHeight, 200) + 'px'
+  if (target.value) target.style.height = Math.min(target.scrollHeight, 200) + 'px'
 }
+watch(draft, autoGrow, {flush:'post'})
 
 function onKey(event: KeyboardEvent) {
   // 输入法组合中的 Enter 属于候选确认，不发送消息
@@ -473,6 +487,17 @@ function toBottom() {
   pinned.value = true
 }
 
+// 长提问卡从题干开始阅读，避免自动贴底只露出最后几项。
+function followLatest() {
+  const card = question.value
+  const list = listEl.value
+  if (card && list && pendingQuestion.value && !ws.typing && card.offsetHeight > list.clientHeight - 30) {
+    pinned.value = false
+    list.scrollTop += card.getBoundingClientRect().top - list.getBoundingClientRect().top - 10
+  } else toBottom()
+}
+watch(pendingQuestion, question => { if (question) void nextTick(followLatest) }, { flush:'post' })
+
 /** 加载更早一页：用翻页前后的高度差补偿滚动位置，读者视线不跳。 */
 async function loadEarlierAnchored(): Promise<void> {
   const el = listEl.value
@@ -498,9 +523,11 @@ async function copyMessage(message: ChatMsg) {
 let resizeObserver: ResizeObserver | null = null
 
 onMounted(() => {
+  autoGrow()
+  if (document.activeElement === document.body) input.value?.focus({preventScroll:true})
   if (typeof ResizeObserver === 'undefined') return
   resizeObserver = new ResizeObserver(() => {
-    if (pinned.value) toBottom()
+    if (pinned.value) followLatest()
   })
   if (listEl.value) resizeObserver.observe(listEl.value)
   if (columnEl.value) resizeObserver.observe(columnEl.value)
@@ -522,7 +549,7 @@ watch(
     const appendedUser = ws.messages.at(-1)?.type === 'user'
     const startedRunning = current[3] === true && previous?.[3] !== true
     if (!pinned.value && !appendedUser && !startedRunning) return
-    void nextTick(() => toBottom())
+    void nextTick(followLatest)
   },
   { flush: 'post' },
 )
@@ -545,7 +572,7 @@ watch(
     pinned.value = true
     void nextTick(() => {
       if (listEl.value) listEl.value.scrollTop = 0
-      toBottom()
+      followLatest()
     })
   },
   { flush: 'post' },
@@ -846,9 +873,14 @@ watch(
             </article>
           </template>
 
+          <div v-if="initActive" ref="question" class="cs-init-inline-wrap">
+            <ProjectInitPanel :key="(ws.sessionId ?? 'new') + ':' + (Array.isArray(init?.entries) ? init.entries.length : 0)" variant="inline" :init="init" :busy="initBusy || ws.typing" :error="initError"
+              @confirm="emit('confirm')" @draft="emit('draft')" @answer="(text) => ws.sendMessage(text)" @exit="emit('exit')" />
+          </div>
+          <PlanReviewCard />
           <!-- 运行状态行：跟着整轮，位于消息列末，不随步骤闪烁 -->
           <p v-if="ws.typing" class="cs-turn-status cs-running-line" role="status" aria-live="polite">
-          <span class="cs-turn-status-text">深度求索中<span class="cs-typing-dots" aria-hidden="true"><i /><i /><i /></span></span>
+          <span class="cs-turn-status-text">正在处理<span class="cs-typing-dots" aria-hidden="true"><i /><i /><i /></span></span>
           <span v-if="showElapsed" class="cs-turn-status-clock" aria-hidden="true">{{ elapsedLabel }}</span>
           </p>
         </template>
@@ -861,18 +893,17 @@ watch(
     </main>
 
     <footer class="cs-conversation-footer">
-      <PlanReviewCard />
       <RunControlBar />
       <div class="cs-conversation-modebar"><ComposerModeBar /></div>
-      <div v-if="!initActive" class="cs-conversation-composer">
+      <div class="cs-conversation-composer">
         <ComposerAttachments />
-        <div v-if="initActive" class="cs-init-inline-wrap">
-          <ProjectInitPanel variant="inline" :init="init" :busy="initBusy" :error="initError" @confirm="emit('confirm')" @draft="emit('draft')" @answer="(text) => ws.sendMessage(text)" @exit="emit('exit')" />
-        </div>
-        <textarea v-model="draft" rows="2" aria-label="发消息或创建任务" placeholder="发消息或创建任务，/ 调用指令，@ 文件或对话" @keydown="onKey" @input="autoGrow" />
+        <textarea ref="input" v-model="draft" rows="2" aria-label="发消息或创建任务" :placeholder="placeholder" @keydown="onKey" />
         <div class="cs-conversation-composer-row">
           <div class="cs-conversation-left">
-            <ComposerControls />
+            <ComposerControls @new-session="emit('new-session')" />
+            <button type="button" class="cs-fresh-chat" aria-label="新建对话" title="新建对话（Ctrl / ⌘ + Shift + O）" @click="emit('new-session')">
+              <component :is="APP_ICONS.newSession" :size="15" aria-hidden="true" />新对话
+            </button>
           </div>
           <div class="cs-conversation-right">
             <LlmControls compact />
@@ -882,7 +913,7 @@ watch(
           class="cs-conversation-send is-stop"
           aria-label="停止生成"
           title="停止生成"
-          :disabled="ws.cancelBusy"
+          :disabled="ws.cancelBusy || !ws.sessionId"
           @click="ws.cancelTurn()"
         ><span class="cs-send-square" aria-hidden="true" /></button>
         <button
@@ -906,6 +937,23 @@ watch(
 <style scoped>
 .cs-conversation { --chat-w: clamp(680px, 62%, 920px); --row-gap: 10px; --flow-gap: 6px; --cs-composer-clearance: 16px; position: relative; display: grid; height: 100%; min-height: 0; overflow: hidden; grid-template-rows: auto minmax(0, 1fr) auto; background: var(--color-surface-1); backdrop-filter: blur(22px) saturate(140%); -webkit-backdrop-filter: blur(22px) saturate(140%); color: var(--color-ink-1); }
 .cs-conversation.is-compact { --row-gap: 8px; }
+.cs-conversation { --font-sans:system-ui,"Segoe UI","PingFang SC","Microsoft YaHei","Noto Sans SC Variable",sans-serif; }
+.cs-conversation .cs-conversation-title strong { min-width:0; white-space:nowrap; }
+.cs-conversation .cs-conversation-header { border:0; border-bottom:1px solid var(--color-stroke-1); }
+.cs-conversation .cs-assistant-text,.cs-conversation .cs-user-bubble { font-family:var(--font-sans); font-weight:400; font-size:14px; line-height:1.72; }
+.cs-fresh-chat { display:inline-flex; align-items:center; gap:5px; padding:5px 9px; color:var(--color-accent-ink); background:var(--color-accent-soft); border:1px solid var(--color-accent-line); border-radius:9px; font-size:12px; white-space:nowrap; cursor:pointer; }
+.cs-fresh-chat:hover { border-color:var(--color-accent); }
+.cs-init-inline-wrap { margin-block:12px; min-width:0; overflow-wrap:anywhere; }
+.cs-conversation .cs-conversation-segments { max-width:100%; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:thin; }
+.cs-conversation .cs-conversation-tabs { margin-top:4px; }
+.cs-conversation .cs-conversation-composer textarea { max-height:min(200px,22dvh); }
+.cs-conversation-composer:focus-within { border-color:var(--color-accent-line); box-shadow:0 0 0 3px var(--color-accent-soft); }
+.cs-conversation .cs-conversation-right { flex:1 1 116px; justify-content:flex-end; }
+@media (max-height:650px) {
+  .cs-conversation .cs-conversation-footer { padding-block:4px; }
+  .cs-conversation .cs-conversation-composer textarea { min-height:46px; padding-block:7px; }
+  .cs-conversation .cs-conversation-header { padding-top:5px; }
+}
 /* 头部两行：30px 标题行 + 10px 间距 + 25px 标签行，min-height 76px 含 0.5px 分隔 */
 .cs-conversation-header { position: sticky; top: 0; z-index: 6; box-sizing: border-box; display: flex; min-width: 0; min-height: 76px; flex-wrap: wrap; align-items: center; padding: 10px 28px 0 20px; border-bottom: .5px solid var(--color-stroke-1); background: var(--color-surface-0); backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%); }
 .cs-conversation-title { display: flex; min-width: 0; flex: 1 1 auto; align-items: baseline; gap: 10px; min-height: 30px; }

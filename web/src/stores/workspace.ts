@@ -915,7 +915,7 @@ const cancelBusy = ref(false);
       sessionId.value = id;
       ensureTurnSubscription(id);
       // 新会话已落档：刷新侧栏会话列表，让新会话立即出现
-      await loadHistory(historyQuery.value);
+      void loadHistory(historyQuery.value);
       return id;
     })();
     try {
@@ -928,26 +928,31 @@ const cancelBusy = ref(false);
 
   /** 要求提前生成项目纲领：跳过剩余提问直接起草。 */
   async function requestCharterDraft(): Promise<void> {
+    const origin = navigation;
     initBusy.value = true;
     try {
       const id = await ensureSession();
       const reply = await rpc.call('project.init.draft', { sessionId: id });
+      if (navigation !== origin) return;
       await refreshSession();
-      if (!reply.ok) initError.value = reply.error ?? '生成纲领失败，请重试';
+      if (navigation === origin && !reply.ok) initError.value = reply.error ?? '生成纲领失败，请重试';
     } catch (cause) {
-      initError.value = cause instanceof Error ? cause.message : '生成纲领失败，请重试';
+      if (navigation === origin) initError.value = cause instanceof Error ? cause.message : '生成纲领失败，请重试';
     } finally {
-      initBusy.value = false;
+      if (navigation === origin) initBusy.value = false;
     }
   }
 
   /** 确认纲领并创建项目：成功后会话挂入新项目。 */
   async function confirmCharter(): Promise<void> {
+    const origin = navigation;
     initBusy.value = true;
     try {
       const id = await ensureSession();
       const reply = await rpc.call('project.init.confirm', { sessionId: id });
+      if (navigation !== origin) return;
       await refreshSession();
+      if (navigation !== origin) return;
       if (!reply.ok) {
         initError.value = reply.error ?? '创建项目失败，请重试';
         return;
@@ -960,9 +965,9 @@ const cancelBusy = ref(false);
       await loadHistory(historyQuery.value);
       await refreshWorkspaces();
     } catch (cause) {
-      initError.value = cause instanceof Error ? cause.message : '创建项目失败，请重试';
+      if (navigation === origin) initError.value = cause instanceof Error ? cause.message : '创建项目失败，请重试';
     } finally {
-      initBusy.value = false;
+      if (navigation === origin) initBusy.value = false;
     }
   }
 
@@ -1112,13 +1117,15 @@ const cancelBusy = ref(false);
     void subscribeTurn(id);
   }
 
+  let snapshotRequest = 0;
   /** 拉取共享会话快照：最新一页消息、计划版本、审批与运行状态。 */
   async function refreshSession(): Promise<void> {
     const origin = navigation;
     const requestedSessionId = sessionId.value;
     if (!requestedSessionId) return;
+    const request = ++snapshotRequest;
     const reply = await rpc.call('agent.session.get', { sessionId: requestedSessionId, tail: true, limit: 200 });
-    if (origin !== navigation || sessionId.value !== requestedSessionId) return;
+    if (origin !== navigation || sessionId.value !== requestedSessionId || request !== snapshotRequest) return;
     if (!reply.ok) {
       rpcStatus.value = 'offline';
       disconnectedAt.value = new Date().toLocaleTimeString('zh-CN', { hour12: false });
@@ -1219,6 +1226,18 @@ const cancelBusy = ref(false);
     }
     opsError.value = '';
     return id;
+  }
+
+  async function deleteSession(target: string): Promise<string> {
+    const reply = await rpc.call('agent.session.delete', { sessionId: target });
+    if (!reply.ok) return reply.error || '删除会话失败，请稍后再试';
+    opsError.value = '';
+    delete composers.value[target];
+    historySessions.value = historySessions.value.filter(row => row.id !== target);
+    archivedSessions.value = archivedSessions.value.filter(row => row.id !== target);
+    searchResults.value = searchResults.value.filter(row => row.sessionId !== target);
+    if (sessionId.value === target) startNewSession();
+    return '';
   }
 
   /** 会话行操作：归档（session.ops.archive）。 */
@@ -1537,6 +1556,11 @@ const cancelBusy = ref(false);
     navigation++;
     creatingSession = null;
     sendInFlight = 0;
+    sessionAccessMode.value = null;
+    initError.value = '';
+    initBusy.value = false;
+    cancelBusy.value = false;
+    reviewBusy.value = false;
     sessionInit.value = null;
     planFeedback.value = '';
     activeTaskTitle.value = '';
@@ -1556,9 +1580,10 @@ const cancelBusy = ref(false);
     sessionStats.value = null;
     pendingClarification.value = [];
     messages.value = [];
+    const origin = navigation;
     sessionId.value = id;
     await refreshSession();
-    if (sessionId.value !== id || rpcStatus.value === 'offline') return false;
+    if (origin !== navigation || sessionId.value !== id || rpcStatus.value === 'offline') return false;
     saveUI({ sessionId: id });
     return true;
   }
@@ -1645,11 +1670,13 @@ const cancelBusy = ref(false);
     const files = pendingAttachments.value;
     const attachments = files.map(item => ({ path: item.path }));
     const wasRunning = typing.value;
+    initError.value = '';
     let accepted = false;
     let target = sessionId.value;
     pendingAttachments.value = [];
-    activeTaskTitle.value = t;
-    messages.value = [...messages.value, { id: `u-${Date.now()}`, type: 'user', text: t, time: now() }];
+    if (!target) activeTaskTitle.value = t;
+    const optimisticId = `u-${Date.now()}-${sendInFlight}`;
+    messages.value = [...messages.value, { id: optimisticId, type: 'user', text: t, time: now() }];
     sendInFlight += 1;
     typing.value = true;
     const previousCount = messages.value.length;
@@ -1665,6 +1692,7 @@ const cancelBusy = ref(false);
       if (!sent.ok) throw new Error(sent.error ?? '消息发送失败');
       if ((sent.result as { kind?: string })?.kind === 'status') throw new Error('消息未被接受，请查看会话提示');
       accepted = true;
+      void loadHistory();
       if (navigation !== origin) return;
       if (wasRunning) { await refreshSession(); return; }
       await waitForSessionUpdate(previousCount);
@@ -1683,7 +1711,7 @@ const cancelBusy = ref(false);
       saved.text = [t, saved.text].filter(Boolean).join('\n');
       saved.attachments = [...files, ...saved.attachments];
       if (navigation !== origin) return;
-      messages.value = [...messages.value, {
+      messages.value = [...messages.value.filter(message => message.id !== optimisticId), {
         id: `a-${Date.now()}`,
         type: 'status',
         text: `发送失败：${cause instanceof Error ? cause.message : String(cause)}`,
@@ -1700,10 +1728,12 @@ const cancelBusy = ref(false);
   /** 停止生成：中止本轮模型调用，运行时写入真实停止状态后刷新会话。 */
   async function cancelTurn(): Promise<void> {
     const id = sessionId.value;
+    const origin = navigation;
     if (!id || cancelBusy.value) return;
     cancelBusy.value = true;
     try {
       const reply = await rpc.call('agent.session.cancel', { sessionId: id });
+      if (navigation !== origin) return;
       if (!reply.ok) throw new Error(reply.error ?? '停止生成失败');
       await refreshSession();
     } catch (cause) {
@@ -1714,7 +1744,7 @@ const cancelBusy = ref(false);
         time: new Date().toLocaleTimeString('zh-CN', { hour12: false, hour: '2-digit', minute: '2-digit' }),
       }];
     } finally {
-      cancelBusy.value = false;
+      if (navigation === origin) cancelBusy.value = false;
     }
   }
 
@@ -1937,17 +1967,17 @@ const cancelBusy = ref(false);
 
   /** 应用持久化状态（主题/任务/待办/上下文/对话/工作流/标签/工作区），返回是否存在已保存数据 */
   function applyPersisted(saved: PersistedUI): boolean {
-    if (saved.composers) composers.value = saved.composers;
+    if (saved.composers) composers.value = { ...saved.composers, ...composers.value };
     if (saved.theme) {
       theme.value = saved.theme;
       document.documentElement.setAttribute('data-theme', saved.theme);
     }
-    if (saved.activeTaskTitle) activeTaskTitle.value = saved.activeTaskTitle;
+    if (!navigation && !sendInFlight && saved.activeTaskTitle) activeTaskTitle.value = saved.activeTaskTitle;
     if (saved.todos) todos.value = saved.todos;
     if (saved.contextUsage !== undefined) contextUsage.value = saved.contextUsage;
     if (saved.contextItems) contextItems.value = saved.contextItems;
     if (saved.viewMode) viewMode.value = saved.viewMode;
-    if (saved.sessionId) sessionId.value = saved.sessionId;
+    if (!navigation && !sendInFlight && !sessionId.value && saved.sessionId) sessionId.value = saved.sessionId;
     if (saved.presetId) selectedPresetId.value = saved.presetId;
     if (saved.viewOptions) viewOptions.value = { ...viewOptions.value, ...saved.viewOptions };
     if (saved.workflows && Object.keys(saved.workflows).length > 0) {
@@ -2066,7 +2096,7 @@ const cancelBusy = ref(false);
     workMode, visibleSessions, setWorkMode, setWorkModeKeepConversation,
     opsError, archivedSessions, archivedBusy, searchResults, searchBusy,
     groupBy, orderBy, groupExpansion, sidebarViewLoaded, sidebarViewRestored, sidebarViewError, initialized,
-    loadSidebarView, saveSidebarView, renameSession, forkSession, archiveSession, restoreSession,
+    loadSidebarView, saveSidebarView, renameSession, forkSession, archiveSession, restoreSession, deleteSession,
     loadArchived, searchSessions, browseDirectories, renameRuntimeWorkspace, removeRuntimeWorkspace,
     runtimeWorkspaces, sessionWorkspaceId, refreshWorkspaces, addRuntimeWorkspace, selectSessionWorkspace,
     agentPresets, selectedPresetId, sessionPresetId, refreshPresets, choosePreset,

@@ -67,6 +67,14 @@ export const useActivity = defineStore('activity', () => {
     const list = prefs.value[key]
     prefs.value[key] = list.includes(id) ? list.filter(x => x !== id) : [id, ...list]
   }
+  function forget(id: string) {
+    for (const key of ['pins','stars','recent'] as const) {
+      prefs.value[key] = prefs.value[key].filter(item => item !== id)
+    }
+    delete prefs.value.seen[id]
+    if (prefs.value.monitor === id) prefs.value.monitor = ''
+    sessions.value = sessions.value.filter(item => item.id !== id)
+  }
   let busy = false
   async function refresh() {
     if (busy) return
@@ -95,5 +103,5 @@ export const useActivity = defineStore('activity', () => {
     void refresh()
     return startVisibleInterval(() => void refresh(), 1600)
   }
-  return { sessions, byId, active, section, notice, notifications, unseen, unread, sampled, error, prefs, filter, dock, refresh, start, toggle, visit }
+  return { sessions, byId, active, section, notice, notifications, unseen, unread, sampled, error, prefs, filter, dock, refresh, start, toggle, visit, forget }
 })

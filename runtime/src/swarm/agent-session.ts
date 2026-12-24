@@ -858,6 +858,7 @@ export class AgentSessionService {
     const denied = this.hookDenyReason(
       await this.fireHook("UserPromptSubmit", session.id, { prompt: input.text }),
     );
+    if (!this.store.readSession(session.id)) throw new RuntimeError("NOT_FOUND", "该会话已删除");
     if (denied !== null) {
       const status = this.store.appendMessage({
         id: shortId("msg"),
@@ -886,6 +887,27 @@ export class AgentSessionService {
     // 每累计 10 条用户消息：用会话同模型总结一次短标题（异步，失败静默）
     void this.maybeSummarizeTitleByModel(session.id);
     return { messageId: message.id, sequence: message.sequence, acceptedAt, kind: "user" };
+  }
+
+  deleteSession(sessionId: string): { deleted: true } {
+    const session = this.store.readSession(sessionId);
+    if (!session) throw new RuntimeError("NOT_FOUND", "会话已不存在");
+    if (this.queues.has(sessionId) || this.turns.has(sessionId) || this.deliveries.has(sessionId)) {
+      throw new RuntimeError("INVALID_INPUT", "这段对话仍在生成，请先停止生成或等待回答结束。");
+    }
+    const active = this.store.readRuns({ sessionId }).some(run =>
+      ["queued", "running", "recovering", "pausing", "paused", "stopping", "blocked"].includes(run.status));
+    const working = this.store.readMembers().some(member => member.status === "working" &&
+      (member.sessionId === sessionId || (session.teamId && member.teamId === session.teamId)));
+    if (active || working) {
+      throw new RuntimeError("INVALID_INPUT", "会话中还有未结束的任务。请先终止任务或等待完成，也可以选择归档。");
+    }
+    this.store.deleteSession(sessionId);
+    this.stream.clear(sessionId);
+    this.failures.delete(sessionId);
+    this.titleSummarizedAt.delete(sessionId);
+    this.titleFailureNotified.delete(sessionId);
+    return { deleted: true };
   }
 
   /** 停止指定会话正在进行的轮次：中止模型请求，工具循环不再发起新的调用。 */
@@ -1079,7 +1101,7 @@ export class AgentSessionService {
             await this.handleResearch(latest, inputs);
           }
         } else {
-          await this.handleGeneral(latest, userMessages.map((message) => message.content));
+          await this.handleGeneral(latest, userMessages);
         }
         await this.fireHook("Stop", sessionId, { stop_hook_active: false });
       }
@@ -1105,7 +1127,10 @@ export class AgentSessionService {
       state = { ...state, idea: text };
     } else if (state.phase === "questioning" && state.pending) {
       state = recordAnswer(state, text, new Date().toISOString());
-    } else if (state.phase === "awaiting_approval") {
+    } else if (state.phase === "questioning" && !state.pending && state.failure) {
+      state = { ...state, idea: state.idea + "\n" + text };
+      delete state.failure;
+    } else if (state.phase === "awaiting_approval" || (state.phase === "drafting_charter" && state.failure)) {
       this.persistInit(session.id, { ...state, charter: null });
       await this.draftCharter(session, { ...state, phase: "drafting_charter", charter: null }, text);
       return;
@@ -1298,11 +1323,12 @@ export class AgentSessionService {
   }
 
   /** 通用路径：真实模型工具循环；模型不可用时如实反馈错误。 */
-  private async handleGeneral(session: Session, inputs: string[]): Promise<void> {
+  private async handleGeneral(session: Session, incoming: SessionMessage[]): Promise<void> {
+    const inputs = incoming.map(message => message.content);
     this.store.addSessionStats(session.id, { turns: inputs.length });
     const text = inputs.join("\n");
     const preset = resolveAgentPreset(this.store.readSession(session.id)?.presetId ?? session.presetId);
-    const analysis = analyzeResearchGoal([...this.recentUserTexts(session.id), ...inputs]);
+    const analysis = analyzeResearchGoal(this.recentUserTexts(session.id));
     const internalMember = this.cluster.memberOfSession(session.id)?.kind === "subagent";
     // 子会话收到的是已派发的团队任务，直接执行任务，不把任务文本重新分流为新的科研计划。
     // minimal 等预设不参与科研分流，只走通用工具循环
@@ -1323,22 +1349,25 @@ export class AgentSessionService {
       return;
     }
     const toolTurns: ChatMessage[] = [];
-    const attachments = this.store.readMessages(session.id, { limit: 1 }).messages.at(-1)?.attachments ?? [];
+    const attachments = incoming.flatMap(message => message.attachments ?? []);
     const userTurn = attachments.length === 0
       ? text
       : `${text}\n\n本轮附件（会话工作区相对路径，可用 read 工具读取）：\n${attachments
           .map((item) => `- ${item.path}（${item.kind}${item.bytes === undefined ? "" : `，${item.bytes} 字节`}）`)
           .join("\n")}`;
+    // 排队输入可能早于上一轮回复写入，按消息 ID 排除本轮，保留真正的上一轮回答。
+    const currentIds = new Set(incoming.map(message => message.id));
     const history = this.store
-      .readMessages(session.id, { limit: 20 })
-      .messages.filter((message) => message.kind === "user" || message.kind === "assistant")
+      .readMessages(session.id, { tail: true, limit: 200 })
+      .messages.filter(message => !currentIds.has(message.id) && (message.kind === "user" || message.kind === "assistant"))
+      .slice(-20)
       .map((message) => ({ role: message.kind === "user" ? "user" as const : "assistant" as const, content: message.content }));
     const messages: ChatMessage[] = [
       {
         role: "system",
-        content: preset.systemPrompt,
+        content: preset.systemPrompt + "\n用户指定了回复语言时遵循其要求，否则用用户本轮提问的语言回答，保留代码、命令和文件名原文。结合最近的对话理解追问，区分已经完成的操作与仍待执行的步骤。",
       },
-      ...history.slice(0, -inputs.length || undefined),
+      ...history,
       { role: "user", content: userTurn },
       ...toolTurns,
     ];
@@ -1565,6 +1594,8 @@ export class AgentSessionService {
     const result = await llm.chatStreamWithTools(messages, tools, { signal, sessionId: session.id }, (event) => {
       if (event.type === "content_delta" && event.delta) {
         streamed = true;
+        // 初始化消息是结构化提问与纲领，前端只展示解析完成的内容。
+        if (session.mode === "project_init") return;
         this.stream.publish(session.id, { type: "message_delta", turnId, messageId, kind: "assistant", delta: event.delta });
       }
       if (event.type === "reasoning_delta" && event.delta) {

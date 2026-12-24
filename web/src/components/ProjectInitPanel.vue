@@ -107,18 +107,18 @@ const charterOpen = ref(false);
 
 <template>
   <!-- inline：嵌入会话消息流尾部的紧凑状态条（提问正文已作为 assistant 消息在消息流里） -->
-  <!-- 答题卡片：浮在 composer 上方，消息流里的提问不遮挡；按 WorkBuddy 提问卡风格设计 -->
+  <!-- 提问和选项在同一张卡片内，下方可随时自由输入。 -->
   <section v-if="init && variant === 'inline' && phase === 'questioning' && pending" class="cs-init is-card" aria-label="回答当前问题">
     <header class="cs-init-card-head">
-      <span class="cs-init-card-index">第 {{ answered + 1 }} / 6 维</span>
+      <span class="cs-init-card-index">第 {{ answered + 1 }} / 6 题 · {{ multi ? '可多选' : '单选' }}</span>
       <button class="cs-init-card-skip" type="button" :disabled="busy" @click="emit('answer', '跳过这一维')">跳过</button>
     </header>
     <p v-if="busy" class="cs-init-status" role="status">正在处理…</p>
     <p v-else-if="error" class="cs-init-status is-error" role="alert">{{ error }}</p>
     <p v-else-if="failure" class="cs-init-status is-error" role="alert">生成失败：{{ failure }}</p>
     <template v-else>
+      <strong class="cs-init-question">{{ pending.question }}</strong>
       <div class="cs-init-options">
-        <p class="cs-init-options-hint">{{ multi ? '多选题，勾选任意多项后提交' : '单选题，点选一个即可' }}</p>
         <label
           v-for="option in options"
           :key="option.key"
@@ -148,22 +148,23 @@ const charterOpen = ref(false);
             :checked="picked.includes(OTHER_KEY)"
             @change="multi ? pickMulti(OTHER_KEY) : pickOne(OTHER_KEY)"
           />
-          <span class="cs-init-option-key">✏️</span>
+          <span class="cs-init-option-key">＋</span>
           <span class="cs-init-option-body">
             <span class="cs-init-option-label">其他补充…</span>
             <input
+              v-if="picked.includes(OTHER_KEY)"
               v-model="otherText"
               class="cs-init-other-input"
               type="text"
               placeholder="填写你的看法，提交时一并作为答复"
               :disabled="!picked.includes(OTHER_KEY)"
-              @keydown.enter.prevent="submitAnswer"
+              @keydown.enter.prevent="!$event.isComposing && submitAnswer()"
             />
           </span>
         </label>
       </div>
       <div class="cs-init-answer">
-        <button class="cs-init-submit" type="button" :disabled="busy || picked.length === 0" @click="submitAnswer">
+        <button class="cs-init-submit" type="button" :disabled="busy || !answerText" @click="submitAnswer">
           {{ multi ? `提交所选（${picked.filter((key) => key !== OTHER_KEY || otherText.trim() !== '').length} 项）` : '确认选择' }}
         </button>
       </div>
@@ -177,16 +178,17 @@ const charterOpen = ref(false);
       <span class="cs-init-progress">已答 {{ answered }} / 6 维</span>
       <button class="cs-init-exit" type="button" :disabled="busy" @click="emit('exit')">退出提问</button>
     </div>
-    <p v-if="busy" class="cs-init-status" role="status">正在处理…（回答将流式显示在上方）</p>
+    <p v-if="busy" class="cs-init-status" role="status">正在处理…</p>
     <p v-else-if="error" class="cs-init-status is-error" role="alert">{{ error }}</p>
     <p v-else-if="failure" class="cs-init-status is-error" role="alert">生成失败：{{ failure }}</p>
-    <div v-else-if="phase === 'awaiting_approval'" class="cs-init-inline-actions">
-      <button class="cs-init-draft" type="button" :disabled="busy" @click="emit('draft')">要求修改</button>
+    <div v-if="!busy && phase === 'awaiting_approval'" class="cs-init-inline-actions">
+      <span>可在下方输入修改意见</span>
       <button class="cs-init-confirm" type="button" :disabled="busy" @click="emit('confirm')">确认并创建项目</button>
     </div>
-    <div v-else-if="phase === 'drafting_charter' && charter" class="cs-init-inline-actions">
+    <div v-else-if="!busy && phase === 'drafting_charter' && (charter || failure)" class="cs-init-inline-actions">
       <button class="cs-init-draft" type="button" :disabled="busy" @click="emit('draft')">重新生成纲领</button>
     </div>
+    <p v-else-if="failure" class="cs-init-status">检查模型配置后，可在下方继续输入。</p>
   </section>
 
   <section v-else-if="init" class="cs-init">
@@ -736,8 +738,10 @@ const charterOpen = ref(false);
 .cs-init-card-index { color: var(--color-ink-3); font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.06em; }
 .cs-init-card-skip { border: 0; background: transparent; color: var(--color-ink-4); font: inherit; font-size: 12px; cursor: pointer; }
 .cs-init-card-skip:hover { color: var(--color-ink-1); }
-.cs-init.is-card .cs-init-options { display: flex; flex-direction: column; gap: 6px; }
-.cs-init.is-card .cs-init-options-hint { margin: 0 0 2px; color: var(--color-ink-4); font-size: 11px; }
+.cs-init.is-card .cs-init-options { margin:2px 0; }
+.cs-init.is-card .cs-init-question { margin:0; border:0; background:transparent; padding:0; font:550 15px/1.6 var(--font-sans); color:var(--color-ink-1); }
+.cs-init.is-card .cs-init-card-index { color:var(--color-accent-ink); }
+.cs-init.is-card .cs-init-options .cs-init-option { padding-block:6px; }
 .cs-init.is-card .cs-init-option { position: relative; display: flex; align-items: center; gap: 10px; margin: 0; padding: 9px 12px; border: 0.5px solid transparent; border-radius: 10px; background: var(--color-surface-2, rgba(0, 0, 0, 0.025)); cursor: pointer; }
 .cs-init.is-card .cs-init-option:hover { background: var(--color-interactive-hover); }
 .cs-init.is-card .cs-init-option.is-on { border-color: var(--color-accent); background: var(--color-accent-soft, rgba(59, 130, 246, 0.08)); }
@@ -746,5 +750,7 @@ const charterOpen = ref(false);
 .cs-init.is-card .cs-init-option-label { font-weight: 500; }
 .cs-init.is-card .cs-init-submit { align-self: flex-end; height: 32px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--color-accent); color: #fff; font: inherit; font-size: 12.5px; cursor: pointer; }
 .cs-init.is-card .cs-init-submit:disabled { opacity: 0.45; cursor: default; }
-.cs-init.is-card .cs-init-answer { display: flex; justify-content: flex-end; margin-top: 8px; }
+.cs-init.is-card .cs-init-answer { display:flex; justify-content:flex-end; margin-top:0; }
+.cs-init.is-card .cs-init-submit { color:var(--color-on-accent); }
+.cs-init-inline-bar,.cs-init-inline-actions { flex-wrap:wrap; }
 </style>

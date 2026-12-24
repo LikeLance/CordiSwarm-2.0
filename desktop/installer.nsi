@@ -11,10 +11,10 @@ InstallDir "$LOCALAPPDATA\Programs\CordiSwarm"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 ShowInstDetails nevershow
-VIProductVersion "2.0.1.0"
+VIProductVersion "2.0.2.0"
 VIAddVersionKey "ProductName" "CordiSwarm"
 VIAddVersionKey "FileDescription" "CordiSwarm 2.0 Windows 安装程序"
-VIAddVersionKey "FileVersion" "2.0.1"
+VIAddVersionKey "FileVersion" "2.0.2"
 VIAddVersionKey "LegalCopyright" "LikeLance · CordiSwarm"
 
 !define MUI_ICON "CordiSwarm.ico"
@@ -77,7 +77,7 @@ Section "CordiSwarm"
   CreateShortcut "$DESKTOP\CordiSwarm.lnk" "$INSTDIR\CordiSwarm.exe"
   CreateShortcut "$SMPROGRAMS\CordiSwarm.lnk" "$INSTDIR\CordiSwarm.exe"
   WriteRegStr HKCU "${UNINSTALL}" "DisplayName" "CordiSwarm 2.0"
-  WriteRegStr HKCU "${UNINSTALL}" "DisplayVersion" "2.0.1"
+  WriteRegStr HKCU "${UNINSTALL}" "DisplayVersion" "2.0.2"
   WriteRegStr HKCU "${UNINSTALL}" "Publisher" "LikeLance"
   WriteRegStr HKCU "${UNINSTALL}" "URLInfoAbout" "${HOMEURL}"
   WriteRegStr HKCU "${UNINSTALL}" "DisplayIcon" "$INSTDIR\CordiSwarm.exe"

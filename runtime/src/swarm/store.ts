@@ -490,6 +490,23 @@ export class SwarmStore {
     });
   }
 
+  /** 只删除会话索引与消息记录，保留工作目录、实验文件和其他会话。 */
+  deleteSession(id: string): void {
+    this.withStateLock(() => {
+      const sessions = this.readSessions();
+      if (!sessions.some(item => item.id === id)) throw new RuntimeError("NOT_FOUND", "会话已不存在");
+      const log = this.locateSessionLog(id);
+      for (const file of [this.legacyMessagesFile(id), this.legacyEventsFile(id), log]) {
+        if (file && existsSync(file)) unlinkSync(file);
+      }
+      const requests = this.filePath("requests.json");
+      const receipts = this.readJsonArray<RequestReceipt>(requests);
+      const kept = receipts.filter(item => !item.key.startsWith(id + ":"));
+      if (kept.length !== receipts.length) this.writeJsonAtomic(requests, kept);
+      this.writeJsonAtomic(this.sessionsFile(), sessions.filter(item => item.id !== id));
+    });
+  }
+
   /** 追加一条会话消息；sequence 在会话内单调递增，由存储层分配。 */
   appendMessage(message: Omit<SessionMessage, "sequence">): SessionMessage {
     return this.withStateLock(() => {

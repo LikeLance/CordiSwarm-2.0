@@ -217,13 +217,12 @@ function refreshActivePane(): void {
 /** 会话已开始：中间区渲染会话界面，否则渲染新会话首页。 */
 const conversationActive = computed(() => view.value === 'conversation' && conversationMode.value)
 
-/** 项目初始化进行中（尚未创建项目）：中间区只渲染提问卡，会话界面与输入区让位。 */
+/** 提问和确认卡随会话状态更新，自由输入始终保留。 */
 const initActive = computed(() => {
-  if (ws.workMode !== 'research' || !ws.sessionInit) return false
+  if (!ws.sessionInit) return false
   return (ws.sessionInit as { phase?: string }).phase !== 'created'
 })
 
-/** 中间区渲染会话界面：且不处于项目初始化阶段。 */
 const conversationVisible = computed(() => conversationActive.value)
 
 /** 列表视图：分组模式、排序模式与展开集合持久化在 web-ui 文档（store），刷新后恢复。 */
@@ -519,6 +518,11 @@ function closeSettings(): void {
 }
 
 function onDocumentKeydown(event: KeyboardEvent): void {
+  if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.code === 'KeyO' && !document.querySelector('dialog[open]') && !settingsOpen.value && !browseOpen.value) {
+    event.preventDefault()
+    resetConversation()
+    return
+  }
   if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return
   if (rowPopover.value) {
     rowPopover.value = null
@@ -557,21 +561,26 @@ function openConversation(): void {
   wb.setView('workbench')
 }
 
-/** 新会话：回到会话主视图并清空当前会话。 */
+const homeInput = ref<HTMLTextAreaElement>()
+/** 新建对话只切换当前视图，之前的任务继续由后台处理。 */
 function resetConversation(): void {
   localView.value = 'conversation'
   wb.setView('workbench')
   conversationMode.value = false
   if (narrow.value) sidebarOpen.value = false
+  if (dockOverlay.value) drawerOpen.value = false
+  showArchived.value = false
+  hub.filter = 'all'
+  if (historySearchOpen.value || ws.historyQuery) closeHistorySearch()
   ws.startNewSession()
+  void nextTick(() => homeInput.value?.focus())
 }
 
 /** 退出提问：停止当前轮次并回到首页（会话保留在侧栏，可随时重新进入），不新建会话。 */
 async function exitProjectInit(): Promise<void> {
+  const id = ws.sessionId
   await ws.cancelTurn().catch(() => {})
-  wb.setView('workbench')
-  conversationMode.value = false
-  ws.startNewSession()
+  if (id === ws.sessionId) resetConversation()
 }
 
 /** 主页卡片 / 侧栏：日常与科研。会话进行中只切换模式，不打断当前对话。 */
@@ -598,6 +607,7 @@ function openPluginView(name: string): void {
 watch(() => ws.sessionId, (id) => {
   if (!id) {
     wb.selectTeam('')
+    conversationMode.value = false
     return
   }
   if (ws.sessionTeamId) wb.selectTeam(ws.sessionTeamId)
@@ -786,7 +796,33 @@ function startSessionIn(workspaceId: string): void {
   resetConversation()
 }
 
-/** 行操作按钮：会话行三枚（重命名/分叉/归档），工作区行两枚（重命名/移除）。 */
+const deleteDialog = ref<HTMLDialogElement>()
+const deleting = ref<SessionRowView>()
+const deleteBusy = ref(false)
+const deleteError = ref('')
+async function askDelete(row: SessionRowView) {
+  deleting.value = row
+  deleteError.value = ''
+  await nextTick()
+  deleteDialog.value?.showModal()
+}
+async function confirmDelete() {
+  const target = deleting.value
+  if (!target || deleteBusy.value) return
+  deleteBusy.value = true
+  try {
+    const current = ws.sessionId === target.id
+    deleteError.value = await ws.deleteSession(target.id)
+    if (deleteError.value) return
+    hub.forget(target.id)
+    deleteDialog.value?.close()
+    if (current && !ws.sessionId) resetConversation()
+    await Promise.all([refreshSessionList(), hub.refresh()])
+  } finally {
+    deleteBusy.value = false
+  }
+}
+
 interface SessionRowAction { id: string; label: string; icon: Component; run: (row: SessionRowView, event: MouseEvent) => void }
 interface WorkspaceRowAction { id: string; label: string; icon: Component; run: (row: WorkspaceGroup, event: MouseEvent) => void }
 
@@ -798,6 +834,7 @@ function sessionRowActions(id: string): SessionRowAction[] {
   { id: 'rename', label: '重命名会话', icon: Pencil, run: (row, event) => openRowPopover('rename-session', row.id, row.title, event) },
   { id: 'fork', label: '分叉会话', icon: GitFork, run: (row) => { void forkRowSession(row.id) } },
   { id: 'archive', label: '归档会话', icon: Archive, run: (row) => { void archiveRowSession(row.id) } },
+  { id: 'delete', label: '删除会话', icon: Trash2, run: (row) => { void askDelete(row) } },
 ]
 }
 
@@ -857,7 +894,7 @@ async function submitGoal(): Promise<void> {
           <button v-else class="cs-expand-button" type="button" aria-label="展开侧边栏" title="展开侧边栏" @click="setSidebarOpen(true)"><component :is="APP_ICONS.expand" :size="ICON_SIZE.sm" :stroke-width="ICON_STROKE_WIDTH" aria-hidden="true" /></button>
         </div>
 
-        <button class="cs-new-session" type="button" :aria-label="sidebarOpen ? undefined : '新会话'" title="新会话" @click="resetConversation"><component :is="APP_ICONS.newSession" :size="ICON_SIZE.sm" :stroke-width="ICON_STROKE_WIDTH" aria-hidden="true" /><span v-if="sidebarOpen" class="cs-side-label">新会话</span></button>
+        <button class="cs-new-session" type="button" aria-label="新会话" title="新会话（Ctrl / ⌘ + Shift + O）" @click="resetConversation"><component :is="APP_ICONS.newSession" :size="ICON_SIZE.sm" :stroke-width="ICON_STROKE_WIDTH" aria-hidden="true" /><span v-if="sidebarOpen" class="cs-side-label">新会话</span></button>
 
 
         <div v-if="!sidebarOpen" class="cs-rail-actions">
@@ -994,6 +1031,7 @@ async function submitGoal(): Promise<void> {
                 </span>
                 <span class="cs-row-actions is-static">
                   <button class="cs-row-action" type="button" :aria-label="`恢复会话：${row.title}`" title="恢复会话" @click.stop="restoreRowSession(row.id)"><component :is="ArchiveRestore" :size="16" :stroke-width="ICON_STROKE_WIDTH" aria-hidden="true" /></button>
+                  <button class="cs-row-action" type="button" :aria-label="`删除会话：${row.title}`" title="删除会话" @click.stop="askDelete(row)"><Trash2 :size="15"/></button>
                 </span>
               </div>
             </template>
@@ -1106,6 +1144,7 @@ async function submitGoal(): Promise<void> {
 
       <ConversationView ref="conversation"
         v-if="conversationVisible"
+        @new-session="resetConversation"
         :init-active="initActive"
         :init="ws.sessionInit"
         :init-busy="ws.initBusy"
@@ -1115,7 +1154,7 @@ async function submitGoal(): Promise<void> {
         @exit="exitProjectInit"
       />
 
-      <div v-else-if="!initActive" class="cs-view">
+      <div v-else class="cs-view">
         <section v-if="view === 'conversation'" class="cs-home">
           <div class="cs-home-inner">
             <header class="cs-welcome">
@@ -1157,6 +1196,7 @@ async function submitGoal(): Promise<void> {
             <form class="cs-composer" @submit.prevent="submitGoal">
               <ComposerAttachments />
               <textarea
+                ref="homeInput"
                 v-model="goal"
                 @keydown.enter.exact="!$event.isComposing && ($event.preventDefault(), submitGoal())"
                 rows="3"
@@ -1165,7 +1205,7 @@ async function submitGoal(): Promise<void> {
               />
               <div class="cs-composer-footer">
                 <div class="cs-composer-left">
-                  <ComposerControls />
+                  <ComposerControls @new-session="resetConversation" />
                 </div>
                 <div class="cs-composer-right">
                   <LlmControls />
@@ -1228,6 +1268,16 @@ async function submitGoal(): Promise<void> {
     </aside>
 
     <Teleport to="body">
+      <dialog ref="deleteDialog" class="delete-dialog" aria-labelledby="delete-heading" @cancel="deleteBusy && $event.preventDefault()" @close="deleting = undefined">
+        <h2 id="delete-heading">删除这段会话？</h2>
+        <strong>{{ deleting?.title }}</strong>
+        <p>会话消息、事件记录和草稿将永久删除，无法恢复。工作区文件和实验产物会保留。</p>
+        <p v-if="deleteError" role="alert">{{ deleteError }}</p>
+        <footer>
+          <button type="button" autofocus :disabled="deleteBusy" @click="deleteDialog?.close()">取消</button>
+          <button type="button" class="delete-confirm" :disabled="deleteBusy" @click="confirmDelete">{{ deleteBusy ? '正在删除…' : '永久删除' }}</button>
+        </footer>
+      </dialog>
       <div
         v-if="rowPopover"
         ref="rowPopoverEl"
@@ -1415,6 +1465,16 @@ async function submitGoal(): Promise<void> {
 </template>
 
 <style scoped>
+.delete-dialog { margin:auto; width:min(406px,92vw); padding:22px; border:1px solid var(--color-stroke-2); border-radius:16px; background:var(--color-surface-1-solid); color:var(--color-ink-1); }
+.delete-dialog::backdrop { background:#03091991; backdrop-filter:blur(5px); }
+.delete-dialog h2 { font-size:18px; font-weight:600; margin:0 0 14px; }
+.delete-dialog strong,.delete-dialog p { display:block; font-size:14px; overflow-wrap:anywhere; }
+.delete-dialog p { margin:9px 0; color:var(--color-ink-2); line-height:1.7; font-size:13px; }
+.delete-dialog footer { display:flex; gap:10px; justify-content:flex-end; margin-top:18px; }
+.delete-dialog button { border:1px solid var(--color-stroke-2); background:var(--color-surface-2); border-radius:9px; padding:8px 15px; cursor:pointer; font-size:13px; }
+.delete-dialog .delete-confirm { background:#c52e43; color:white; border-color:transparent; }
+.delete-dialog [role=alert],.v2-action[data-action=delete] { color:var(--color-danger); }
+.v2-action[data-action=delete] { border-top:1px solid var(--color-stroke-1); }
 /* 三栏外壳：侧栏 280（可拖 264–420）| 中栏保底 400 | 右栏插件（可拖 260–640，折叠 0） */
 .cs-shell {
   /* 右栏列宽按视口夹取：扣掉侧栏与中栏 400px 保底后剩余多少就用多少，窗口变窄时不再把右栏裁出视口 */

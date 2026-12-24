@@ -11,7 +11,7 @@
 
 [查看发布说明与其他版本](https://github.com/LikeLance/CordiSwarm-2.0/releases) · [首次配置截图](./docs/acceptance/model-setup.png) · [从源码启动](#从源码启动)
 
-**2.0.1 界面更新**　模型列表支持搜索，工作区、预设和插件菜单会根据窗口大小调整展开位置。点击对话中的工具、状态或产物行可查看完整记录。升级前请退出正在运行的 CordiSwarm。
+**2.0.2 会话更新**　点击输入框旁的「新对话」或按 `Ctrl / ⌘ + Shift + O`，可在当前任务继续执行时另开会话。科研提问期间可以直接打字回答。左侧会话菜单提供「归档会话」和「删除会话」。归档可以恢复，删除会永久清除该会话的消息、事件记录和草稿，保留工作区文件和实验产物。升级前请退出正在运行的 CordiSwarm。
 
 两个安装包都自带 Node.js 和工作台。Mac 版使用系统 WebKit，尚未取得 Apple Developer ID 签名及公证。首次打开时若系统提示无法验证开发者，请核对来源并参阅 [Apple 关于安全打开 App 的说明](https://support.apple.com/zh-cn/102445)。Windows 版尚未进行代码签名，可能提示“未知发布者”。若缺少 Microsoft Edge WebView2，安装时需要联网。
 
@@ -129,6 +129,7 @@ npm --prefix web run build
 npm --prefix web test -- --maxWorkers=4 --minWorkers=1
 node web/scripts/verify-v2.mjs
 node web/scripts/verify-menus.mjs
+node web/scripts/verify-conversations.mjs
 node web/scripts/verify-parallel.mjs
 Remove-Item Env:SWARM_STORE_DIR
 ```

@@ -12,6 +12,7 @@ import PopoverMenu from './PopoverMenu.vue'
 import WorkspacePicker from './WorkspacePicker.vue'
 
 const ws = useWorkspace()
+const emit = defineEmits<{ 'new-session': [] }>()
 
 /** 附件与内容选择器：文件进附件，目录进内容。 */
 const pickerMode = ref<'file' | 'dir' | null>(null)
@@ -28,9 +29,9 @@ function onPicked(path: string, kind: 'file' | 'dir'): void {
         <component :is="APP_ICONS.command" :size="ICON_SIZE.sm" :stroke-width="ICON_STROKE_WIDTH" aria-hidden="true" />
       </template>
       <p class="cs-menu-section">会话</p>
-      <button class="cs-menu-item" type="button" @click="ws.startNewSession()">
+      <button class="cs-menu-item" type="button" @click="emit('new-session')">
         <strong>新建会话</strong>
-        <small>结束当前会话，回到新会话</small>
+        <small>保留当前对话和草稿，打开新的输入框</small>
       </button>
       <button class="cs-menu-item" type="button" :disabled="!ws.typing" @click="ws.cancelTurn()">
         <strong>停止生成</strong>

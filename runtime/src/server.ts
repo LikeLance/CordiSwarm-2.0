@@ -649,6 +649,9 @@ async function route(
       return services.sessions.confirmProjectInit(sessionId);
     }
 
+    case "agent.session.delete": {
+      return services.sessions.deleteSession(requireString(p, "sessionId", method));
+    }
     case "agent.session.cancel": {
       const sessionId = requireString(p, "sessionId", method);
       return services.sessions.cancel({ sessionId });
