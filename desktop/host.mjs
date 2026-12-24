@@ -61,4 +61,6 @@ console.log('CORDI_READY ' + handle.port + ' ' + (firstRun ? 'setup' : 'app'))
 // The parent closes its pipe on normal exit and on a crash.
 await messages.next()
 await handle.close()
-process.exit(0)
+// Let pending network callbacks finish before Node tears down Windows handles.
+// A provider that still holds the event loop open must not keep the app running.
+setTimeout(() => process.exit(0), 3000).unref()
