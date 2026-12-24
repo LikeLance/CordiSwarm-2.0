@@ -33,7 +33,8 @@ jobs:
             (.event == "push" or .event == "workflow_dispatch")'
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/jobs" | jq -e '
             [.jobs[] | select(.conclusion == "success") | .name] |
-            contains(["verify (macos-15)", "verify (macos-15-intel)"])'
+            contains(["verify (macos-15-intel)"]) and
+            (contains(["verify (macos-26)"]) or contains(["verify (macos-15)"]))'
       - name: Attach the verified DMG without replacing existing downloads
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
