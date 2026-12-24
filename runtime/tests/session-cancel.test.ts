@@ -216,6 +216,45 @@ describe("agent.session.cancel", () => {
     expect(unhandled).toEqual([]);
   });
 
+  it("不限轮次执行超过四轮后仍可停止且不再启动后续调用", async () => {
+    const sessionId = await newSession("minimal");
+    chatPayload = () => {
+      if (chatCalls >= 7) blockChat = true;
+      return { choices: [{ message: { content: "", tool_calls: [{ id: `long-${chatCalls}`, type: "function",
+        function: { name: "list", arguments: JSON.stringify({ path: "." }) } }],
+      } }] };
+    };
+    await send(sessionId, "逐步浏览工作区", "req-long-cancel");
+    expect(await waitFor(() => chatCalls >= 8)).toBe(true);
+    const started = Date.now();
+    expect((await rpc("agent.session.cancel", { sessionId })).result).toEqual({ cancelled: true });
+    expect(Date.now() - started).toBeLessThan(1000);
+    await handle.services.sessions.drain(sessionId);
+    expect(chatCalls).toBe(8);
+    const messages = messagesOf(await view(sessionId));
+    expect(messages.filter(m => m.kind === "tool")).toHaveLength(7);
+    expect(messages.some(m => m.content.includes("已停止本轮生成"))).toBe(true);
+    expect(unhandled).toEqual([]);
+  });
+
+  it("用户设置上限后的汇总请求仍可停止", async () => {
+    await rpc("store.write", { key: "agent-execution", value: { toolRoundLimit: 1 } });
+    const sessionId = await newSession("minimal");
+    chatPayload = () => {
+      blockChat = true;
+      return { choices: [{ message: { content: "", tool_calls: [{ id: "summary-list", type: "function",
+        function: { name: "list", arguments: JSON.stringify({ path: "." }) } }],
+      } }] };
+    };
+    await send(sessionId, "读取工作区目录并汇总", "req-summary-cancel");
+    expect(await waitFor(() => chatCalls === 2)).toBe(true);
+    expect((await rpc("agent.session.cancel", { sessionId })).result).toEqual({ cancelled: true });
+    await handle.services.sessions.drain(sessionId);
+    const messages = messagesOf(await view(sessionId));
+    expect(messages.some(m => m.content.includes("已停止本轮生成"))).toBe(true);
+    expect(messages.some(m => m.content.includes("达到你设置的上限"))).toBe(false);
+  });
+
   it("没有在跑轮次时取消返回 false 且不报错", async () => {
     const sessionId = await newSession();
     const idle = await rpc("agent.session.cancel", { sessionId });

@@ -9,6 +9,13 @@ interface Offer {
   releaseUrl: string
   size: number
 }
+interface DownloadState {
+  state: 'idle' | 'downloading' | 'ready' | 'error'
+  version: string
+  bytes: number
+  total: number
+  error?: string
+}
 
 export const useUpdates = defineStore('desktopUpdates', () => {
   const version = ref('')
@@ -18,6 +25,37 @@ export const useUpdates = defineStore('desktopUpdates', () => {
   const status = ref('')
   const offer = ref<Offer | null>(null)
   const prompt = ref<'automatic' | 'manual' | null>(null)
+  const download = ref<DownloadState>({ state: 'idle', version: '', bytes: 0, total: 0 })
+  let poll: ReturnType<typeof setTimeout> | undefined
+
+  async function refreshDownload() {
+    clearTimeout(poll)
+    try {
+      const response = await fetch('/desktop/download')
+      if (!response.ok) throw new Error()
+      download.value = await response.json()
+      if (download.value.state === 'downloading') poll = setTimeout(refreshDownload, 750)
+    } catch {
+      status.value = '暂时无法读取下载状态，请重试'
+    }
+  }
+
+  async function downloadUpdate() {
+    if (!offer.value || download.value.state === 'downloading') return
+    try {
+      const response = await fetch('/desktop/download', { method: 'POST',
+        headers: { 'content-type': 'application/json' }, body: JSON.stringify({ version: offer.value.version }) })
+      if (!response.ok) throw new Error()
+      await refreshDownload()
+    } catch { status.value = '下载未能开始，请检查网络并重新检查更新' }
+  }
+
+  async function revealDownload() {
+    try {
+      const response = await fetch('/desktop/reveal', { method: 'POST' })
+      if (!response.ok) throw new Error()
+    } catch { status.value = '无法打开下载目录，请重试' }
+  }
 
   async function init() {
     const saved = await loadUI()
@@ -29,6 +67,7 @@ export const useUpdates = defineStore('desktopUpdates', () => {
       status.value = '暂时无法读取版本'
     }
     ready.value = true
+    await refreshDownload()
   }
 
   async function check(manual = false) {
@@ -69,5 +108,6 @@ export const useUpdates = defineStore('desktopUpdates', () => {
     void patchUI({ updates: prefs.value })
   }
 
-  return { version, prefs, ready, checking, status, offer, prompt, init, check, setAutomatic, dismiss }
+  return { version, prefs, ready, checking, status, offer, prompt, download, init, check, setAutomatic, dismiss,
+    downloadUpdate, refreshDownload, revealDownload }
 })

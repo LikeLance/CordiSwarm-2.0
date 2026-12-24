@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
-import { checkDesktopUpdate } from "../src/desktop-updates.ts";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { checkDesktopUpdate, cleanInstalledUpdates, DesktopInstallerCache } from "../src/desktop-updates.ts";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 
 const win = "CordiSwarm-Setup-x64.exe";
 const mac = "CordiSwarm-macOS-universal.dmg";
@@ -27,5 +30,76 @@ describe("desktop updates", () => {
   it("distinguishes unavailable installers and network errors from an up-to-date client", async () => {
     await expect(checkDesktopUpdate("2.0.3", "darwin", github({ assets: [] }))).rejects.toThrow("Installer");
     await expect(checkDesktopUpdate("2.0.3", "win32", async () => new Response("", { status: 403 }))).rejects.toThrow("403");
+  });
+});
+
+describe("managed installer cache", () => {
+  let directory: string;
+  let cache: DesktopInstallerCache | undefined;
+  afterEach(async () => {
+    await cache?.close();
+    vi.unstubAllGlobals();
+    if (directory) rmSync(directory, { recursive: true, force: true });
+  });
+  it("downloads once, keeps pending updates, and removes packages after successful upgrade", async () => {
+    directory = mkdtempSync(path.join(tmpdir(), "cordi-installers-"));
+    const offer = (await checkDesktopUpdate("2.0.9", "win32", github()))!;
+    const request = vi.fn(async () => new Response(new Uint8Array(1024)));
+    vi.stubGlobal("fetch", request);
+    cache = new DesktopInstallerCache(directory, "2.0.9", "win32");
+    expect(request).not.toHaveBeenCalled();
+    cache.start(offer);
+    cache.start(offer);
+    await cache.settled();
+    expect(cache.status).toMatchObject({ state: "ready", bytes: 1024, version: "2.0.10" });
+    expect(request).toHaveBeenCalledTimes(1);
+    const file = path.join(directory, "2.0.10", win);
+    expect(readFileSync(file).byteLength).toBe(1024);
+    cache.start(offer);
+    await cache.settled();
+    expect(request).toHaveBeenCalledTimes(1);
+    cleanInstalledUpdates(directory, "2.0.9");
+    expect(existsSync(file)).toBe(true);
+    await cache.close();
+    cache = new DesktopInstallerCache(directory, "2.0.10", "win32");
+    expect(existsSync(file)).toBe(false);
+  });
+  it.each(["win32", "darwin"] as const)("cleans only managed installed packages on %s", async platform => {
+    directory = mkdtempSync(path.join(tmpdir(), "cordi-cleanup-"));
+    const offer = (await checkDesktopUpdate("2.0.9", platform, github()))!;
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(new Uint8Array(1024))));
+    cache = new DesktopInstallerCache(directory, "2.0.9", platform);
+    cache.start(offer);
+    await cache.settled();
+    const folder = path.join(directory, "2.0.10");
+    const userFile = path.join(folder, "notes.txt");
+    writeFileSync(userFile, "保留");
+    const future = path.join(directory, "2.1.0");
+    mkdirSync(future);
+    writeFileSync(path.join(future, win), "newer");
+    const downloads = path.join(directory, "Downloads");
+    mkdirSync(downloads);
+    writeFileSync(path.join(downloads, win), "manual");
+    cleanInstalledUpdates(directory, "2.0.10");
+    expect(existsSync(path.join(folder, platform === "darwin" ? mac : win))).toBe(false);
+    expect(readFileSync(userFile, "utf8")).toBe("保留");
+    expect(existsSync(path.join(future, win))).toBe(true);
+    expect(existsSync(path.join(downloads, win))).toBe(true);
+  });
+  it("removes partial downloads and retries without claiming success", async () => {
+    directory = mkdtempSync(path.join(tmpdir(), "cordi-retry-"));
+    const offer = (await checkDesktopUpdate("2.0.9", "darwin", github()))!;
+    const request = vi.fn().mockResolvedValueOnce(new Response("short"))
+      .mockResolvedValueOnce(new Response(new Uint8Array(1024)));
+    vi.stubGlobal("fetch", request);
+    cache = new DesktopInstallerCache(directory, "2.0.9", "darwin");
+    cache.start(offer);
+    await cache.settled();
+    expect(cache.status.state).toBe("error");
+    expect(existsSync(path.join(directory, "2.0.10", mac + ".part"))).toBe(false);
+    cache.start(offer);
+    await cache.settled();
+    expect(cache.status.state).toBe("ready");
+    expect(request).toHaveBeenCalledTimes(2);
   });
 });

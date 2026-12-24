@@ -19,9 +19,13 @@ const desktopVersion = '2.0.3'
 const server = await startServer({ port: 0, desktopVersion, desktopToken })
 const origin = 'http://127.0.0.1:' + server.port
 const original = globalThis.fetch
-let calls = 0, latest = '2.0.10', offline = false
+let calls = 0, latest = '2.0.10', offline = false, downloads = 0
 const githubCalls = []
 globalThis.fetch = async (url, options) => {
+  if (String(url).startsWith('https://github.com/LikeLance/CordiSwarm-2.0/releases/download/')) {
+    downloads++
+    return new Response(new Uint8Array(52953088))
+  }
   if (url !== 'https://api.github.com/repos/LikeLance/CordiSwarm-2.0/releases/latest') return original(url, options)
   calls++
   if (offline) throw new Error('offline')
@@ -62,7 +66,8 @@ try {
   await open()
   await dialog.waitFor()
   assert.match(await dialog.innerText(), /v2\.0\.10/)
-  assert.match(await dialog.locator('.download').getAttribute('href'), /v2\.0\.10\/CordiSwarm-Setup-x64.exe$/)
+  assert.equal(downloads, 0)
+  assert.match(await dialog.locator('.download').innerText(), /下载 Windows 版/)
   await page.evaluate(() => document.documentElement.dataset.csTheme = 'dark')
   await page.screenshot({ path: join(output, 'windows-prompt.png') })
   await dialog.getByRole('button', { name: '稍后提醒' }).click()
@@ -117,11 +122,24 @@ try {
   assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth))
   await page.screenshot({ path: join(output, 'mac-narrow.png') })
   assert.equal(githubCalls.length, 0)
+  assert.equal(downloads, 0)
+  await page.unroute(origin + '/desktop/update')
+  await page.evaluate(() => fetch('/desktop/update'))
   await dialog.locator('.download').click()
-  await page.waitForTimeout(400)
-  assert.deepEqual(githubCalls, ['https://github.com/LikeLance/CordiSwarm-2.0/releases/download/v2.0.12/CordiSwarm-macOS-universal.dmg'])
+  await dialog.getByRole('button', { name: '查看安装包', exact: true }).waitFor()
+  assert.equal(downloads, 1)
+  assert.equal(githubCalls.length, 0)
+  await dialog.getByRole('button', { name: '稍后提醒' }).click()
+  const { cleanInstalledUpdates } = await import('../../runtime/dist/desktop-updates.js')
+  const { existsSync } = await import('node:fs')
+  const file = join(dir, 'updates', latest, process.platform === 'darwin' ? 'CordiSwarm-macOS-universal.dmg' : 'CordiSwarm-Setup-x64.exe')
+  assert.ok(existsSync(file))
+  cleanInstalledUpdates(join(dir, 'updates'), desktopVersion)
+  assert.ok(existsSync(file))
+  cleanInstalledUpdates(join(dir, 'updates'), latest)
+  assert.equal(existsSync(file), false)
   assert.deepEqual(errors, [])
-  console.log('Passed: desktop authentication, setup, reminders, skip and next release, manual check, persisted opt-out, offline, current, Windows and Mac links, no unsolicited downloads.')
+  console.log('Passed: desktop authentication, setup, reminders, skip and next release, manual check, persisted opt-out, offline, current, Windows and Mac layout, user-started managed download and post-upgrade cleanup.')
 } finally {
   globalThis.fetch = original
   await browser?.close()

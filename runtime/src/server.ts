@@ -14,7 +14,8 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { loadConfig, type RuntimeConfig } from "./config.ts";
-import { checkDesktopUpdate } from "./desktop-updates.ts";
+import { checkDesktopUpdate, DesktopInstallerCache } from "./desktop-updates.ts";
+import { EXECUTION_SETTINGS_KEY, parseExecutionSettings } from "./swarm/execution-settings.ts";
 import { Kernel, type KernelContext } from "./kernel.ts";
 import { CapabilityRegistry } from "./capabilities/registry.ts";
 import { registerBuiltinCapabilities } from "./capabilities/builtins.ts";
@@ -1121,7 +1122,7 @@ async function route(
       if (typeof p.key !== "string" || !STORE_KEY_RE.test(p.key)) {
         throw new Error("store.write 需要 params 形如 { \"key\": \"web-ui\", \"value\": {...} }");
       }
-      const value = p.key === "web-ui" && p.merge === true
+      const value = p.key === EXECUTION_SETTINGS_KEY ? parseExecutionSettings(p.value) : p.key === "web-ui" && p.merge === true
         ? { ...((storeRead(cfg, p.key) ?? {}) as object), ...(p.value as object) } : p.value;
       storeWrite(cfg, p.key, value);
       const file = path.join(storeDirOf(cfg), `${p.key}.json`);
@@ -1846,6 +1847,8 @@ export async function startServer(opts: {
   const port = opts.port ?? cfg.rpcPort;
   /** 活动的事件订阅：Runtime 关闭时统一结束，避免悬挂连接。 */
   const activeStreams = new Set<import("node:http").ServerResponse>();
+  let installers: DesktopInstallerCache | undefined;
+  let desktopOffer: Awaited<ReturnType<typeof checkDesktopUpdate>> = null;
 
   const server = createServer(async (req, res) => {
     if (opts.desktopToken) {
@@ -1871,10 +1874,33 @@ export async function startServer(opts: {
       res.setHeader("Content-Type", "application/json");
       try {
         const update = pathname === "/desktop/update" ? await checkDesktopUpdate(opts.desktopVersion) : undefined;
+        if (update !== undefined) desktopOffer = update;
         res.end(JSON.stringify({ version: opts.desktopVersion, update }));
       } catch {
         res.writeHead(503);
         res.end(JSON.stringify({ version: opts.desktopVersion }));
+      }
+      return;
+    }
+    if (installers && (pathname === "/desktop/download" || pathname === "/desktop/reveal")) {
+      res.setHeader("Cache-Control", "no-store");
+      res.setHeader("Content-Type", "application/json");
+      try {
+        if (req.method === "POST" && pathname === "/desktop/download") {
+          let body = "";
+          for await (const chunk of req) body += chunk;
+          const requested = JSON.parse(body) as { version?: string };
+          if (!desktopOffer || requested.version !== desktopOffer.version) throw new Error("请重新检查更新后再下载");
+          installers.start(desktopOffer);
+        } else if (req.method === "POST" && pathname === "/desktop/reveal") {
+          await installers.reveal();
+        } else if (req.method !== "GET" || pathname !== "/desktop/download") {
+          res.writeHead(405); res.end(); return;
+        }
+        res.end(JSON.stringify(installers.status));
+      } catch (error) {
+        res.writeHead(400);
+        res.end(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }));
       }
       return;
     }
@@ -2183,6 +2209,9 @@ export async function startServer(opts: {
   });
 
   // 仅由成功绑定端口的实例接管未完成的运行。
+  if (opts.desktopToken && opts.desktopVersion) {
+    installers = new DesktopInstallerCache(path.join(cfg.storeDir, "updates"), opts.desktopVersion);
+  }
   void services.runs.recover().catch(error => console.error("[server] 运行恢复失败", error));
   return {
     server,
@@ -2203,6 +2232,7 @@ export async function startServer(opts: {
           }
           await services.runs.shutdown();
           await services.jobs.shutdown();
+          await installers?.close();
           resolve();
         });
         server.closeAllConnections?.();

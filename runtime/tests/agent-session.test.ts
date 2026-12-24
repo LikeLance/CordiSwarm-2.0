@@ -169,7 +169,8 @@ describe("AgentSessionService", () => {
     expect(artifacts.length).toBe(1);
   });
 
-  it("工具循环达上限时追加无工具收口，把工具产出转成最终回答", async () => {
+  it("用户自定工具轮次上限时汇总已完成的进度", async () => {
+    expect((await rpc("store.write", { key: "agent-execution", value: { toolRoundLimit: 4 } })).ok).toBe(true);
     const sessionId = await newSession();
     const toolCall = {
       choices: [{
@@ -195,10 +196,26 @@ describe("AgentSessionService", () => {
     const messages = data.messages as Array<{ kind: string; content: string }>;
     const assistants = messages.filter((message) => message.kind === "assistant");
     expect(assistants.at(-1)?.content).toContain("最终回答正文");
-    expect(messages.some((message) => message.kind === "status" && message.content.includes("工具循环达到上限"))).toBe(true);
+    expect(messages.some((message) => message.kind === "status" && message.content.includes("你设置的上限（4 轮"))).toBe(true);
     expect(messages.filter((message) => message.kind === "tool")).toHaveLength(4);
     const file = path.join(dir, "workspaces", sessionId, "loop.txt");
     expect(existsSync(file)).toBe(true);
+  });
+
+  it("默认工具循环可超过四轮，直到模型完成任务", async () => {
+    const sessionId = await newSession();
+    for (let round = 0; round < 8; round += 1) llmQueue.push({ choices: [{ message: {
+      content: "", tool_calls: [{ id: `long-${round}`, type: "function", function: {
+        name: "write", arguments: JSON.stringify({ path: `long-${round}.txt`, content: String(round) }),
+      } }],
+    } }] });
+    llmQueue.push({ choices: [{ message: { content: "八轮任务已完成。" } }] });
+    await send(sessionId, "分步骤写笔记", "req-unlimited");
+    expect(await waitFor(async () => ((await view(sessionId)).messages as Array<{ content: string }>).some(m => m.content === "八轮任务已完成。"))).toBe(true);
+    const messages = (await view(sessionId)).messages as Array<{ kind: string; content: string }>;
+    expect(messages.filter(m => m.kind === "tool")).toHaveLength(8);
+    expect(messages.some(m => m.content.includes("达到") && m.content.includes("上限"))).toBe(false);
+    expect(readFileSync(path.join(dir, "workspaces", sessionId, "long-7.txt"), "utf8")).toBe("7");
   });
 
   it("科研目标缺项时主动澄清，未生成计划", async () => {

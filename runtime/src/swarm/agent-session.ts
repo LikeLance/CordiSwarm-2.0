@@ -5,6 +5,7 @@ import type { CapabilityRegistry } from "../capabilities/registry.ts";
 import type { LlmProviderManager } from "../providers/registry.ts";
 import type { ChatMessage, TokenUsage, ToolCall, ToolDefinition } from "../providers/types.ts";
 import { shortId } from "../shared/ids.ts";
+import { readExecutionSettings } from "./execution-settings.ts";
 import { cleanSessionTitle, shouldSummarizeTitle, titlePrompt } from "./session-title.ts";
 import { SwarmStore } from "./store.ts";
 import { TeamClusterService, teamIdOf } from "./team-cluster.ts";
@@ -1387,9 +1388,12 @@ export class AgentSessionService {
     this.controllers.set(session.id, controller);
     const activeTurn = this.beginTurn(session.id);
     let toolCallCount = 0;
+    let roundLimit = 0;
     try {
-      for (let round = 0; round < 4; round += 1) {
+      for (let round = 0; ; round += 1) {
         if (controller.signal.aborted) break;
+        roundLimit = readExecutionSettings(this.cfg.storeDir).toolRoundLimit;
+        if (roundLimit > 0 && round >= roundLimit) break;
         const result = await this.streamRound({
           session,
           messages,
@@ -1420,12 +1424,12 @@ export class AgentSessionService {
         messages.push({ role: "assistant", content: result.content, toolCalls: calls });
         let cancelled = false;
         for (const call of calls) {
-          toolCallCount += 1;
           // 已停止：当前工具调用执行完再收尾，不发起新的工具调用
           if (controller.signal.aborted) {
             cancelled = true;
             break;
           }
+          toolCallCount += 1;
           this.stream.publish(session.id, {
             type: "tool",
             turnId: activeTurn.turnId,
@@ -1458,7 +1462,7 @@ export class AgentSessionService {
         // 工具循环达上限：追加一轮无工具收口调用，把工具产出转成最终回答，避免会话以工具调用 JSON 收尾。
         let answered = false;
         try {
-          messages.push({ role: "user", content: "工具调用轮次已达上限。请基于以上工具结果直接给出最终回答正文，不要再调用工具。" });
+          messages.push({ role: "user", content: `已达到用户设置的 ${roundLimit} 轮工具调用上限。请基于以上工具结果说明已完成的工作及剩余步骤，不要再调用工具。` });
           const final = await this.streamRound({
             session,
             messages,
@@ -1467,18 +1471,22 @@ export class AgentSessionService {
             turnId: activeTurn.turnId,
             messageId: `stream-final-${activeTurn.turnId}`,
           });
-          if (final.ok && final.content.trim()) {
+          if (!controller.signal.aborted && final.ok && final.content.trim()) {
             this.appendMessage(session.id, "assistant", final.content);
             answered = true;
           }
         } catch {
           // 收口调用失败时沿用原状态提示
         }
+        if (controller.signal.aborted) {
+          this.appendStatus(session.id, CANCELLED_STATUS);
+          return;
+        }
         this.appendStatus(
           session.id,
           answered
-            ? `工具循环达到上限（4 轮，共执行 ${toolCallCount} 次工具调用）：已基于工具结果给出最终回答。`
-            : `工具循环达到上限（4 轮，共执行 ${toolCallCount} 次工具调用），本轮没有产出正文：请补充更明确的目标，或直接追问。`,
+            ? `工具循环达到你设置的上限（${roundLimit} 轮，共执行 ${toolCallCount} 次工具调用），已汇总当前进度。可在设置 → 运行时 → Agent 执行中调整上限或选择不限制，然后发送消息继续。`
+            : `工具循环达到你设置的上限（${roundLimit} 轮，共执行 ${toolCallCount} 次工具调用）。可在设置 → 运行时 → Agent 执行中调整上限或选择不限制，然后发送消息继续。`,
         );
       }
     } catch (error) {

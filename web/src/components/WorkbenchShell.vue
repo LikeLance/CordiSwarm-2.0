@@ -7,6 +7,7 @@ import { useWorkspace } from '../stores/workspace'
 import { usePlugins } from '../stores/plugins'
 import { desktop } from '../lib/desktop'
 import DesktopUpdateSettings from './settings/DesktopUpdateSettings.vue'
+import AgentExecutionSettings from './settings/AgentExecutionSettings.vue'
 import { useLlm } from '../stores/llm'
 import type { HistorySession } from '../stores/workspace'
 import { APP_ICONS, ICON_SIZE, ICON_STROKE_WIDTH } from '../lib/icons'
@@ -1384,6 +1385,7 @@ async function submitGoal(): Promise<void> {
           <div class="cs-settings-options" ref="settingsOptions">
             <div v-if="settingsSection === 'runtime'" class="cs-settings-panel">
               <DesktopUpdateSettings v-if="desktop" />
+              <AgentExecutionSettings />
               <div class="cs-setting-row"><span>运行时连接</span><strong :class="{ danger: !wb.online }">{{ wb.online ? 'Connected' : 'Offline' }}</strong></div>
               <div class="cs-setting-row"><span>Runtime 版本</span><strong>{{ wb.version || '—' }}</strong></div>
               <div class="cs-setting-row"><span>服务地址</span><strong>127.0.0.1:{{ wb.port || '8123' }}</strong></div>
