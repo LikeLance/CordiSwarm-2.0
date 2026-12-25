@@ -3,6 +3,7 @@ import { onBeforeUnmount, ref, watch } from 'vue'
 import { Mic, Square, X } from '@lucide/vue'
 import { useWorkspace } from '../../stores/workspace'
 import { rpc } from '../../lib/rpc'
+import { readableSpeechError } from '../../lib/speech'
 interface RecognitionResult {
   isFinal: boolean
   0: { transcript: string }
@@ -147,7 +148,7 @@ async function start() {
         append(text, origin, id)
         if (!text.trim()) message.value = '未识别到文字，请重新录音'
       } catch (error) {
-        if (id === generation) message.value = String(error)
+        if (id === generation) message.value = readableSpeechError(error)
       } finally {
         if (id === generation) {
           busy.value = false
@@ -166,7 +167,7 @@ async function start() {
       message.value =
         error instanceof DOMException && error.name === 'NotAllowedError'
           ? '麦克风权限被拒绝，请在系统设置中允许 CordiSwarm 使用麦克风'
-          : String(error)
+          : readableSpeechError(error)
     }
   }
 }
@@ -194,7 +195,7 @@ onBeforeUnmount(cancel)
       @click="cancel"
     >
       <X :size="14" /></button
-    ><span v-if="message" class="speech-message" role="status" :title="message">{{ message }}</span>
+    ><span v-if="message" class="speech-message" :class="{ 'is-error': /失败|不可用|没有找到|拒绝|权限/.test(message) }" role="status" :title="message">{{ message }}</span>
   </div>
 </template>
 <style scoped>
@@ -226,18 +227,19 @@ onBeforeUnmount(cancel)
   opacity: 0.5;
 }
 .speech-message {
+  flex: 1 1 180px;
   font-size: 11px;
   color: var(--color-ink-3);
-  max-width: 190px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  max-width: min(360px, 50vw);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.speech-message.is-error {
+  color: var(--color-danger);
 }
 @media (max-width: 720px) {
   .speech-message {
-    max-width: 140px;
-    white-space: normal;
-    overflow-wrap: anywhere;
+    max-width: min(360px, calc(100vw - 90px));
   }
 }
 </style>

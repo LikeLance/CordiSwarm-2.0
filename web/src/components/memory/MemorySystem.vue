@@ -5,6 +5,7 @@
  */
 import { computed, onMounted, ref } from 'vue';
 import { useWorkbench } from '../../stores/workbench';
+import { rpc } from '../../lib/rpc';
 import PanelState from '../ui/PanelState.vue';
 import type { KnowledgeEntry } from '../../lib/archive-types';
 
@@ -12,6 +13,12 @@ const wb = useWorkbench();
 const query = ref('');
 const typeFilter = ref<'全部' | KnowledgeEntry['type']>('全部');
 const selectedPath = ref<string | null>(null);
+interface UserMemoryEntry { id: string; text: string; source: string; updatedAt: string }
+const userMemory = ref<{ enabled: boolean; automatic: boolean; entries: UserMemoryEntry[] } | null>(null)
+const memoryBusy = ref(false)
+const memoryMessage = ref('')
+const memoryDraft = ref('')
+const memoryEditing = ref('')
 
 const TYPE_ORDER: Array<KnowledgeEntry['type']> = ['条目', '原则', '配方', '操作记录', '文档', '草稿', '参考'];
 
@@ -71,7 +78,42 @@ function typeClass(type: string): string {
 
 onMounted(() => {
   void wb.refresh();
+  void loadUserMemory();
 });
+
+async function loadUserMemory(): Promise<void> {
+  const reply = await rpc.call('user.memory.get')
+  if (reply.ok) userMemory.value = reply.result as typeof userMemory.value
+  else memoryMessage.value = reply.error ?? '用户记忆读取失败'
+}
+
+async function updateUserMemory(patch: Record<string, unknown>): Promise<void> {
+  memoryBusy.value = true
+  memoryMessage.value = ''
+  const reply = await rpc.call('user.memory.update', patch)
+  memoryBusy.value = false
+  if (reply.ok) userMemory.value = reply.result as typeof userMemory.value
+  else memoryMessage.value = reply.error ?? '用户记忆更新失败'
+}
+
+async function saveUserMemory(): Promise<void> {
+  if (!memoryDraft.value.trim()) return
+  await updateUserMemory({ entry: { id: memoryEditing.value || undefined, text: memoryDraft.value.trim() } })
+  if (!memoryMessage.value) {
+    memoryDraft.value = ''
+    memoryEditing.value = ''
+  }
+}
+
+function editUserMemory(entry: UserMemoryEntry): void {
+  memoryEditing.value = entry.id
+  memoryDraft.value = entry.text
+}
+
+async function removeUserMemory(id: string): Promise<void> {
+  await updateUserMemory({ removeId: id })
+  if (memoryEditing.value === id) { memoryEditing.value = ''; memoryDraft.value = '' }
+}
 </script>
 
 <template>
@@ -88,6 +130,24 @@ onMounted(() => {
     </header>
 
     <div v-if="wb.error" class="mem-alert" role="alert">{{ wb.error }}</div>
+
+    <section class="mem-user-card" aria-label="用户记忆状态">
+      <header><div><strong>用户记忆</strong><p>与设置中的记忆数据共用。开启自动学习后，Agent 会从明确表达的姓名、习惯和偏好中学习。</p></div><button type="button" @click="loadUserMemory">刷新</button></header>
+      <div v-if="userMemory" class="mem-user-controls">
+        <label><input type="checkbox" :checked="userMemory.enabled" :disabled="memoryBusy" @change="updateUserMemory({ enabled: ($event.target as HTMLInputElement).checked })" />回答时使用记忆</label>
+        <label><input type="checkbox" :checked="userMemory.automatic" :disabled="memoryBusy" @change="updateUserMemory({ automatic: ($event.target as HTMLInputElement).checked })" />自动学习明确偏好</label>
+      </div>
+      <form class="mem-user-form" @submit.prevent="saveUserMemory">
+        <input v-model="memoryDraft" type="text" :placeholder="memoryEditing ? '修改记忆内容' : '添加要记住的信息或习惯'" />
+        <button type="submit" :disabled="memoryBusy || !memoryDraft.trim()">{{ memoryEditing ? '保存修改' : '添加记忆' }}</button>
+        <button v-if="memoryEditing" type="button" @click="memoryEditing = ''; memoryDraft = ''">取消</button>
+      </form>
+      <div v-if="userMemory && !userMemory.entries.length" class="mem-empty">暂无用户记忆</div>
+      <ul v-else-if="userMemory" class="mem-user-list">
+        <li v-for="entry in userMemory.entries" :key="entry.id"><span>{{ entry.text }}</span><small>{{ entry.source === 'learned' ? '自动学习' : '手动添加' }}</small><button type="button" @click="editUserMemory(entry)">编辑</button><button type="button" @click="removeUserMemory(entry.id)">删除</button></li>
+      </ul>
+      <p v-if="memoryMessage" class="mem-alert" role="status">{{ memoryMessage }}</p>
+    </section>
 
     <div class="mem-kpis">
       <article class="mem-kpi"><strong>{{ totalIndexed }}</strong><span>索引条目</span></article>
@@ -185,6 +245,18 @@ onMounted(() => {
 .mem-refresh { height: 32px; padding: 0 12px; border: 1px solid var(--color-stroke-1); border-radius: 8px; background: var(--color-surface-1); color: var(--color-ink-1); font-size: 12px; cursor: pointer; }
 .mem-refresh:disabled { opacity: .55; cursor: wait; }
 .mem-alert { padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--color-danger, #b91c1c) 35%, var(--color-stroke-1)); border-radius: 8px; color: var(--color-danger, #b91c1c); font-size: 12px; }
+.mem-user-card { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--color-accent-line); border-radius: 12px; background: color-mix(in srgb, var(--color-accent) 5%, var(--color-surface-1)); }
+.mem-user-card header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.mem-user-card header strong { font-size: 14px; }
+.mem-user-card header p { margin: 4px 0 0; color: var(--color-ink-3); font-size: 11px; line-height: 1.5; }
+.mem-user-card button { height: 28px; padding: 0 9px; border: 1px solid var(--color-stroke-1); border-radius: 7px; background: var(--color-surface-1); color: var(--color-ink-2); cursor: pointer; font-size: 11px; }
+.mem-user-controls { display: flex; flex-wrap: wrap; gap: 12px; color: var(--color-ink-2); font-size: 12px; }
+.mem-user-form { display: flex; gap: 7px; }
+.mem-user-form input { min-width: 0; flex: 1; height: 30px; padding: 0 9px; border: 1px solid var(--color-stroke-1); border-radius: 7px; background: var(--color-surface-1); color: var(--color-ink-1); }
+.mem-user-list { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.mem-user-list li { display: flex; align-items: center; gap: 7px; padding: 7px 8px; border-radius: 8px; background: var(--color-surface-1); font-size: 12px; }
+.mem-user-list li span { min-width: 0; flex: 1; overflow-wrap: anywhere; }
+.mem-user-list li small { color: var(--color-ink-4); }
 .mem-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
 .mem-kpi { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--color-stroke-1); border-radius: 10px; background: var(--color-surface-1); }
 .mem-kpi strong { font-family: var(--font-mono); font-size: 18px; }

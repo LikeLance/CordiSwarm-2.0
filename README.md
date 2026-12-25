@@ -6,7 +6,7 @@
 
 | 系统 | 安装包 | 安装方法 |
 | --- | --- | --- |
-| macOS 14 及以上 · Apple 芯片和 Intel | **[⬇ 下载 Mac 通用版 .dmg](https://github.com/LikeLance/CordiSwarm-2.0/releases/latest/download/CordiSwarm-macOS-universal.dmg)** | 打开磁盘映像，将 CordiSwarm 拖到 Applications（应用程序），再从「应用程序」打开 |
+| macOS 14 及以上 · Apple 芯片和 Intel | **[⬇ 下载 Mac 通用版 .dmg](https://github.com/LikeLance/CordiSwarm-2.0/releases/download/v2.0.5/CordiSwarm-macOS-universal.dmg)** | 打开磁盘映像，将 CordiSwarm 拖到 Applications（应用程序），再从「应用程序」打开 |
 | Windows 10 / 11 · x64 | **[⬇ 下载 Windows 版 .exe](https://github.com/LikeLance/CordiSwarm-2.0/releases/latest/download/CordiSwarm-Setup-x64.exe)** | 运行安装向导，从桌面或开始菜单打开 |
 
 [查看发布说明与其他版本](https://github.com/LikeLance/CordiSwarm-2.0/releases) · [首次配置截图](./docs/acceptance/model-setup.png) · [从源码启动](#从源码启动)
@@ -17,7 +17,16 @@
 
 **2.0.2 会话更新**　点击输入框旁的「新对话」或按 `Ctrl / ⌘ + Shift + O`，可在当前任务继续执行时另开会话。科研提问期间可以直接打字回答。左侧会话菜单提供「归档会话」和「删除会话」。归档可以恢复，删除会永久清除该会话的消息、事件记录和草稿，保留工作区文件和实验产物。升级前请退出正在运行的 CordiSwarm。
 
-两个安装包都自带 Node.js 和工作台。Mac 版使用系统 WebKit，尚未取得 Apple Developer ID 签名及公证。首次打开时若系统提示无法验证开发者，请核对来源并参阅 [Apple 关于安全打开 App 的说明](https://support.apple.com/zh-cn/102445)。Windows 版尚未进行代码签名，可能提示“未知发布者”。若缺少 Microsoft Edge WebView2，安装时需要联网。
+Windows 2.0.6 安装包自带 Node.js 和工作台。macOS 当前提供 2.0.5 通用版，使用系统 WebKit，尚未取得 Apple Developer ID 签名及公证。首次打开时若系统提示无法验证开发者，请核对来源并参阅 [Apple 关于安全打开 App 的说明](https://support.apple.com/zh-cn/102445)。Windows 版尚未进行代码签名，可能提示“未知发布者”。若缺少 Microsoft Edge WebView2，安装时需要联网。
+
+### 2.0.6 工作区、实验和上下文
+
+- 新建工作区时可选择存放目录，路径保存在 CordiSwarm 用户配置中。Windows 安装向导提供安装目录选择页。
+- 实验结果关联当前研究运行，可导出 Markdown、CSV、PDF 和 Word，导出文件保存到当前工作区的 `exports` 并登记为会话产物。
+- 「上下文」显示真实 token 估算、上下文窗口来源、内容分区、工作区、附件、会话产物和记忆状态。
+- 「集群协同」拓扑提供浏览器全屏和应用内最大化。会话画布可新建研究任务、重新读取存档，并从顶栏进入 Code。
+- 记忆系统可查看、添加、编辑、删除用户记忆，并控制是否使用记忆和自动学习。
+- 语音转写自动尝试 OpenAI 风格接口路径，也可配置自定义转写路径。输入框只在对话界面显示。
 
 ### 2.0.5 对话与交付
 

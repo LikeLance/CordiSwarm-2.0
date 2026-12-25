@@ -39,6 +39,7 @@ function makeInput(role: Role, goal = "goal"): BrainInput {
 
 afterEach(async () => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   while (handles.length > 0) {
     const h = handles.pop()!;
     await h.close().catch(() => undefined);
@@ -178,6 +179,7 @@ describe("LlmProviderManager", () => {
   });
 
   it("默认选中 deepseek，无密钥时 apiKeySet=false", async () => {
+    vi.stubEnv("DEEPSEEK_API_KEY", "");
     const manager = new LlmProviderManager(
       loadConfig({ storeDir: tempStore(), llmProvider: "deepseek", deepseekApiKey: "" }),
     );
@@ -215,6 +217,7 @@ describe("LlmProviderManager", () => {
   });
 
   it("chat：远程缺密钥返回结构化失败，不抛错", async () => {
+    vi.stubEnv("DEEPSEEK_API_KEY", "");
     const manager = new LlmProviderManager(
       loadConfig({ storeDir: tempStore(), llmProvider: "deepseek", deepseekApiKey: "" }),
     );
@@ -260,6 +263,54 @@ describe("LlmProviderManager", () => {
       }),
     );
     await expect(manager.ollamaStart()).rejects.toThrow(/无法启动 ollama/);
+  });
+});
+
+describe("OpenAI 风格语音转写", () => {
+  it("自定义 Base URL 下 404 时回退到 /v1/audio/transcriptions", async () => {
+    vi.stubEnv("OPENAI_API_KEY", TEST_API_KEY);
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request) => {
+      calls.push(String(url));
+      return calls.length === 1
+        ? { ok: false, status: 404, text: async () => "route not found" }
+        : { ok: true, status: 200, json: async () => ({ text: "转写完成" }) };
+    }));
+    const manager = new LlmProviderManager(loadConfig({
+      storeDir: tempStore(),
+      llmProvider: "openai",
+      llmBaseUrl: "https://voice.example/custom",
+    }));
+
+    const result = await manager.transcribe({ model: "whisper-1", audio: Buffer.from("audio").toString("base64"), mime: "audio/webm", language: "zh" });
+    expect(result.text).toBe("转写完成");
+    expect(calls).toEqual([
+      "https://voice.example/custom/audio/transcriptions",
+      "https://voice.example/custom/v1/audio/transcriptions",
+    ]);
+  });
+
+  it("显式接口路径优先使用用户配置的路径", async () => {
+    vi.stubEnv("OPENAI_API_KEY", TEST_API_KEY);
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL | Request) => {
+      calls.push(String(url));
+      return { ok: true, status: 200, json: async () => ({ text: "自定义路径正常" }) };
+    }));
+    const manager = new LlmProviderManager(loadConfig({
+      storeDir: tempStore(),
+      llmProvider: "openai",
+      llmBaseUrl: "https://voice.example/custom/v1",
+    }));
+
+    const result = await manager.transcribe({
+      model: "whisper-1",
+      audio: Buffer.from("audio").toString("base64"),
+      mime: "audio/webm",
+      endpointPath: "/speech/transcribe",
+    });
+    expect(result.text).toBe("自定义路径正常");
+    expect(calls).toEqual(["https://voice.example/custom/v1/speech/transcribe"]);
   });
 });
 
@@ -578,6 +629,7 @@ describe("工具轮次契约", () => {
     expect(mock).toHaveBeenCalledTimes(1);
 
     vi.unstubAllGlobals();
+    vi.stubEnv("DEEPSEEK_API_KEY", "");
     const denied = new LlmProviderManager(
       loadConfig({ storeDir: tempStore(), llmProvider: "deepseek", deepseekApiKey: "" }),
     );

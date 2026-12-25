@@ -53,8 +53,8 @@ describe('LlmControls 三栏模型选择器', () => {
     await wrapper.vm.$nextTick()
 
     const effortButtons = [...document.body.querySelectorAll<HTMLButtonElement>('.llm-col:last-child .llm-item')]
-    expect(effortButtons.map((button) => button.textContent?.trim())).toEqual(['关闭', '低'])
-    effortButtons.find((button) => button.textContent?.trim() === '低')?.click()
+    expect(effortButtons.map((button) => button.textContent?.trim())).toEqual(['炼气（低）', '关闭'])
+    effortButtons.find((button) => button.textContent?.trim() === '炼气（低）')?.click()
     await vi.waitFor(() => expect(select).toHaveBeenCalledWith('beta', 'beta-model', undefined, undefined, 'low'))
     wrapper.unmount()
   })
@@ -74,6 +74,24 @@ describe('LlmControls 三栏模型选择器', () => {
     wrapper.unmount()
   })
 
+  it('按元婴到炼气的顺序显示档位，并合并底层等价选项', async () => {
+    setActivePinia(createPinia())
+    const llm = useLlm()
+    llm.loaded = true
+    llm.providers = [provider('all', 'All', 'all-model', {
+      off: null, minimal: 'minimal', low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh', max: 'max',
+    })]
+    llm.selected = 'all'
+    llm.status = status('all', 'All', 'all-model', 'high')
+    const wrapper = mount(LlmControls)
+    await wrapper.get('button[aria-label="选择大语言模型"]').trigger('click')
+    const effortButtons = [...document.body.querySelectorAll<HTMLButtonElement>('.llm-col:last-child .llm-item')]
+    expect(effortButtons.map((button) => button.textContent?.trim())).toEqual([
+      '元婴（极高）', '金丹（高）', '筑基（中）', '炼气（低）', '关闭',
+    ])
+    wrapper.unmount()
+  })
+
   it('选择请求失败时不抛出未处理异常，控件恢复可用', async () => {
     setActivePinia(createPinia())
     const llm = useLlm()
@@ -84,7 +102,7 @@ describe('LlmControls 三栏模型选择器', () => {
     const select = vi.spyOn(llm, 'select').mockRejectedValue(new Error('network'))
     const wrapper = mount(LlmControls)
     await wrapper.get('button[aria-label="选择大语言模型"]').trigger('click')
-    const high = [...document.body.querySelectorAll<HTMLButtonElement>('.llm-col:last-child .llm-item')].find((button) => button.textContent?.trim() === '高')
+    const high = [...document.body.querySelectorAll<HTMLButtonElement>('.llm-col:last-child .llm-item')].find((button) => button.textContent?.trim() === '金丹（高）')
     high?.click()
     await vi.waitFor(() => expect(select).toHaveBeenCalled())
     await vi.waitFor(() => expect(high?.disabled).toBe(false))

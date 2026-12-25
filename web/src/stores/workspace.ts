@@ -1500,6 +1500,24 @@ const cancelBusy = ref(false);
     return true;
   }
 
+  /** 在指定主机目录创建并注册新工作区。路径由用户在目录浏览器中选择。 */
+  async function createRuntimeWorkspace(name: string, folderPath: string): Promise<boolean> {
+    const cleanName = name.trim();
+    const basePath = folderPath.trim().replace(/[\\/]+$/, '');
+    const separator = folderPath.includes('\\') ? '\\' : '/';
+    const reply = await rpc.call('workspace.create', { name: cleanName, path: `${basePath}${separator}${cleanName}` });
+    if (!reply.ok) {
+      historyError.value = reply.error ?? '工作区创建失败';
+      return false;
+    }
+    historyError.value = '';
+    const created = reply.result as { id?: unknown } | undefined;
+    if (typeof created?.id === 'string' && created.id) selectSessionWorkspace(created.id);
+    await refreshWorkspaces();
+    await loadHistory();
+    return true;
+  }
+
   /** 工作区行操作：重命名注册名（workspace.ops.rename），磁盘目录不动。 */
   async function renameRuntimeWorkspace(workspaceId: string, name: string): Promise<boolean> {
     const reply = await rpc.call('workspace.ops.rename', { workspaceId, name: name.trim() });
@@ -1516,6 +1534,7 @@ const cancelBusy = ref(false);
   async function browseDirectories(target?: string): Promise<{
     path: string;
     parent: string | null;
+    roots: Array<{ name: string; path: string }>;
     entries: Array<{ name: string; path: string; kind: 'directory' }>;
   } | null> {
     const reply = await rpc.call('workspace.ops.browse', target ? { path: target } : {});
@@ -1524,7 +1543,7 @@ const cancelBusy = ref(false);
       return null;
     }
     const payload = reply.result as
-      | { path?: string; parent?: string | null; entries?: Array<{ name: string; path: string; kind: 'directory' }> }
+      | { path?: string; parent?: string | null; roots?: Array<{ name: string; path: string }>; entries?: Array<{ name: string; path: string; kind: 'directory' }> }
       | undefined;
     if (typeof payload?.path !== 'string') {
       opsError.value = '目录浏览失败：返回缺少路径';
@@ -1534,6 +1553,7 @@ const cancelBusy = ref(false);
     return {
       path: payload.path,
       parent: typeof payload.parent === 'string' ? payload.parent : null,
+      roots: payload.roots ?? [],
       entries: payload.entries ?? [],
     };
   }
@@ -2126,7 +2146,7 @@ const cancelBusy = ref(false);
     groupBy, orderBy, groupExpansion, sidebarViewLoaded, sidebarViewRestored, sidebarViewError, initialized,
     loadSidebarView, saveSidebarView, renameSession, forkSession, archiveSession, restoreSession, deleteSession,
     loadArchived, searchSessions, browseDirectories, renameRuntimeWorkspace, removeRuntimeWorkspace,
-    runtimeWorkspaces, sessionWorkspaceId, refreshWorkspaces, addRuntimeWorkspace, selectSessionWorkspace,
+    runtimeWorkspaces, sessionWorkspaceId, refreshWorkspaces, addRuntimeWorkspace, createRuntimeWorkspace, selectSessionWorkspace,
     executionMode, setExecutionMode, sessionArtifacts,
     agentPresets, selectedPresetId, sessionPresetId, refreshPresets, choosePreset,
     selectedAccessMode, sessionAccessMode, chooseAccessMode, permission, setPermission,

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { rpc } from '../../lib/rpc'
-const state = ref({ mode: 'auto', provider: '', model: 'whisper-1', language: 'zh' })
+const state = ref({ mode: 'auto', provider: '', model: 'whisper-1', language: 'zh', endpointPath: '' })
 const providers = ref<Array<{ id: string; name: string }>>([])
 const message = ref('')
 onMounted(async () => {
@@ -36,6 +36,7 @@ async function save() {
         </option>
       </select></label
     ><label>转写模型<input v-model="state.model" placeholder="whisper-1" /></label
+    ><label>接口路径（可选）<input v-model="state.endpointPath" placeholder="留空自动尝试 /audio/transcriptions 与 /v1/audio/transcriptions" /></label
     ><label
       >识别语言<select v-model="state.language">
         <option value="zh">中文</option>
@@ -45,7 +46,7 @@ async function save() {
     >
     <p>
       供应商须支持
-      audio/transcriptions。录音会发送给该供应商，可能产生用量费用。浏览器识别服务的可用性由浏览器决定。
+      OpenAI 风格音频转写接口。可在上方填写相对 Base URL 的自定义接口路径。录音会发送给该供应商，可能产生用量费用。浏览器识别服务的可用性由浏览器决定。
     </p>
     <button type="button" @click="save">保存语音设置</button>
     <p role="status">{{ message }}</p>

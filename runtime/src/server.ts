@@ -10,7 +10,7 @@
  */
 
 import { createServer } from "node:http";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { loadConfig, type RuntimeConfig } from "./config.ts";
@@ -40,10 +40,12 @@ import { runDiagnostics } from "./distributed/diagnostics/pipeline.ts";
 import { toDiagnosticsReportJson } from "./distributed/diagnostics/report.ts";
 import { runEvalSuite } from "./distributed/evaluation/runner.ts";
 import { readJsonFile, writeJsonAtomic } from "./shared/json-store.ts";
+import { documentBuffer } from "./shared/documents.ts";
 import {
   addWorkspaceFolder,
   createWorkspace,
   createSubdirectory,
+  importWorkspaceAttachments,
   listDirEntries,
   listWorkspaces,
 } from "./workspace/manager.ts";
@@ -57,7 +59,7 @@ import type { ClusterMessageKind, MemberStatus } from "./swarm/team-cluster.ts";
 import { agentCardOf, buildA2ATopology, messageToA2A, teamToA2AExport } from "./swarm/a2a.ts";
 import { createTrainingCodeGenerator, registerResearchStages, readExperiments } from "./swarm/research-stages.ts";
 import { createApproval, decideApproval, planDigest, redactError, redactText } from "./swarm/approval.ts";
-import { RuntimeError } from "./swarm/types.ts";
+import { RuntimeError, shortId } from "./swarm/types.ts";
 import type {
   Approval,
   ResearchArtifact,
@@ -409,8 +411,8 @@ async function route(
     case "user.memory.update":
       return callPluginService(registry, ctx, "user-memory", method, method.endsWith(".update") ? [p] : []);
     case "audio.transcribe": {
-      const settings = storeRead(cfg, "speech-input") as { provider?: string; model?: string; language?: string } | null;
-      return llm.transcribe({ provider: settings?.provider, model: settings?.model || "whisper-1", language: settings?.language || "zh", audio: requireString(p, "audio", method), mime: requireString(p, "mime", method) });
+      const settings = storeRead(cfg, "speech-input") as { provider?: string; model?: string; language?: string; endpointPath?: string } | null;
+      return llm.transcribe({ provider: settings?.provider, model: settings?.model || "whisper-1", language: settings?.language || "zh", endpointPath: settings?.endpointPath, audio: requireString(p, "audio", method), mime: requireString(p, "mime", method) });
     }
     case "agent.session.execution-mode": {
       if (p.executionMode !== "plan" && p.executionMode !== "goal") throw new RuntimeError("INVALID_INPUT", "执行模式应为 plan 或 goal");
@@ -846,6 +848,67 @@ async function route(
       return { run: runView(run, services.store), experiments, failureCount: Object.values(failures).reduce((a, n) => a + n, 0) };
     }
 
+    case "swarm.run.export": {
+      const run = services.runs.get(requireString(p, "runId", method));
+      const sessionId = requireString(p, "sessionId", method);
+      if (run.sessionId !== sessionId) throw new RuntimeError("ACCESS_DENIED", "运行不属于该会话");
+      const format = p.format === "md" || p.format === "csv" || p.format === "pdf" || p.format === "docx" ? p.format : null;
+      if (!format) throw new RuntimeError("INVALID_INPUT", "format 必须是 md、csv、pdf 或 docx");
+      const plan = services.store.readPlan(run.planId, run.planVersion);
+      const jobs = services.store.readJobs({ runId: run.id });
+      const artifacts = services.store.readArtifacts({ runId: run.id, sessionId });
+      const metrics = services.store.readMetrics({ runId: run.id });
+      const { executions, attempts, failures = {} } = readExperiments(services.store, run.id);
+      const experiments = (plan?.experiments ?? []).map(exp => {
+        const execution = executions.find(x => x.experimentId === exp.id);
+        const job = jobs.filter(x => x.experimentId === exp.id).at(-1);
+        const latest = !job || execution?.jobId === job.id ? execution : undefined;
+        return {
+          id: exp.id,
+          title: exp.title,
+          purpose: exp.purpose,
+          status: latest?.status ?? job?.status ?? "pending",
+          attempt: attempts[exp.id] ?? 0,
+          failureCount: failures[exp.id] ?? 0,
+          error: latest?.detail ?? latest?.error ?? job?.error ?? "",
+          metrics: latest?.metrics ?? metrics.filter(item => item.experimentId === exp.id),
+          artifacts: (latest?.artifacts ?? artifacts.filter(item => item.experimentId === exp.id)).map(item => ({ id: item.id, kind: item.kind, relativePath: item.relativePath })),
+        };
+      });
+      const lines = experiments.flatMap(exp => {
+        const header = `实验：${exp.title}（${exp.id}）\n状态：${exp.status}，尝试 ${exp.attempt} 次，失败 ${exp.failureCount} 次`;
+        const metricLines = exp.metrics.map((item) => `- ${item.metricName || "指标"} = ${String(item.value)} ${item.unit ?? ""}`);
+        return [header, ...(exp.error ? [`错误：${exp.error}`] : []), ...(metricLines.length ? metricLines : ["- 暂无已登记指标"]), `证据：${exp.artifacts.map(item => item.relativePath).join("、") || "暂无"}`, ""];
+      });
+      const csvRows = ["experiment_id,experiment_title,status,metric,value,unit,artifact_path"];
+      for (const exp of experiments) {
+        for (const item of exp.metrics) {
+          const values = [exp.id, exp.title, exp.status, item.metricName, item.value, item.unit ?? "", exp.artifacts[0]?.relativePath ?? ""];
+          csvRows.push(values.map(value => `"${String(value).replaceAll('"', '""')}"`).join(","));
+        }
+        if (!exp.metrics.length) csvRows.push([exp.id, exp.title, exp.status, "", "", "", exp.artifacts[0]?.relativePath ?? ""].map(value => `"${String(value).replaceAll('"', '""')}"`).join(","));
+      }
+      const title = `实验结果 ${run.id}`;
+      const markdown = `# ${title}\n\n运行状态：${run.status}\n计划版本：${run.planVersion}\n\n${lines.join("\n")}`;
+      const content = format === "md" ? markdown : format === "csv" ? csvRows.join("\n") + "\n" : markdown;
+      const session = services.store.readSession(sessionId);
+      const workspacePath = session?.workspacePath || path.join(cfg.agentWorkspaceRoot, sessionId);
+      const relativePath = `exports/实验结果-${run.id}.${format === "md" ? "md" : format === "csv" ? "csv" : format}`;
+      const absolutePath = path.join(workspacePath, relativePath.replaceAll("/", path.sep));
+      mkdirSync(path.dirname(absolutePath), { recursive: true });
+      const buffer = format === "pdf" || format === "docx" ? await documentBuffer({ format, title, content: markdown }) : Buffer.from(content, "utf8");
+      writeFileSync(absolutePath, buffer);
+      const artifact: ResearchArtifact = {
+        id: shortId("artifact"), sessionId, hostId: "local", workspacePath,
+        runId: run.id, kind: format === "pdf" ? "pdf" : "file", relativePath,
+        hash: "", createdAt: new Date().toISOString(), bytes: buffer.length,
+        summary: `实验结果导出 · ${format.toUpperCase()}`,
+        previewText: format === "docx" || format === "pdf" ? markdown : content,
+      };
+      services.store.registerArtifact(artifact);
+      return { artifact, absolutePath };
+    }
+
     case "swarm.run.summary": {
       // 运行摘要：真实计量 + 看板阶段分组，供会话顶部的工作流面板使用
       const sessionId = typeof p.sessionId === "string" && p.sessionId !== "" ? p.sessionId : undefined;
@@ -1093,11 +1156,11 @@ async function route(
       };
 
     case "workspace.create": {
-      const p = (params ?? {}) as { name?: unknown };
+      const p = (params ?? {}) as { name?: unknown; path?: unknown };
       if (typeof p.name !== "string") {
         throw new Error('workspace.create 需要 params 形如 { "name": "MyLab" }');
       }
-      return createWorkspace(p.name, cfg);
+      return createWorkspace(p.name, typeof p.path === "string" ? p.path : undefined, cfg);
     }
 
     case "workspace.add": {
@@ -1123,6 +1186,28 @@ async function route(
       }
       const limit = typeof p.limit === "number" && p.limit > 0 ? Math.min(500, p.limit) : 200;
       return { entries: listDirEntries(p.path, limit, cfg) };
+    }
+
+    case "workspace.attachment.import": {
+      const p = (params ?? {}) as { workspaceId?: unknown; roots?: unknown; files?: unknown };
+      if (typeof p.workspaceId !== "string" || !Array.isArray(p.roots) || !Array.isArray(p.files)) {
+        throw new Error('workspace.attachment.import 需要 workspaceId、roots 和 files');
+      }
+      const roots = p.roots.map((item) => {
+        const value = item as { name?: unknown; kind?: unknown };
+        if (typeof value?.name !== "string" || (value.kind !== "file" && value.kind !== "dir")) {
+          throw new Error("附件条目缺少名称或类型");
+        }
+        return { name: value.name, kind: value.kind as "file" | "dir" };
+      });
+      const files = p.files.map((item) => {
+        const value = item as { relativePath?: unknown; contentBase64?: unknown };
+        if (typeof value?.relativePath !== "string" || typeof value.contentBase64 !== "string") {
+          throw new Error("附件文件缺少相对路径或内容");
+        }
+        return { relativePath: value.relativePath, contentBase64: value.contentBase64 };
+      });
+      return { attachments: importWorkspaceAttachments(p.workspaceId, roots, files, cfg) };
     }
 
     case "runtime.status":

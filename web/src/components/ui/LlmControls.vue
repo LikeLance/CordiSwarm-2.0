@@ -25,7 +25,7 @@ const selectionError = ref('')
 const PANEL_WIDTH = 684
 
 const EFFORT_ORDER: ThinkingEffort[] = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']
-const EFFORT_LABELS: Record<string, string> = { off: '关闭', minimal: '最低', low: '低', medium: '中', high: '高', xhigh: '超高', max: '极限' }
+const EFFORT_LABELS: Record<string, string> = { off: '关闭', minimal: '炼气（低）', low: '炼气（低）', medium: '筑基（中）', high: '金丹（高）', xhigh: '元婴（极高）', max: '元婴（极高）' }
 
 const thinkingEffort = computed<ThinkingEffort>(() => llm.status?.thinkingEffort ?? 'off')
 const effortShort = computed(() => (thinkingEffort.value === 'off' ? '' : EFFORT_LABELS[thinkingEffort.value] ?? ''))
@@ -52,7 +52,28 @@ function modelMeta(id: string): string {
 }
 
 /** 右栏：所选模型声明的档位优先，未声明时回落到规范档位。 */
-const efforts = computed(() => effortOptionsForModel(activeModel.value, activeProvider.value ?? undefined, EFFORT_LABELS, EFFORT_ORDER))
+const effortTier = (value: ThinkingEffort): string => {
+  if (value === 'off') return 'off'
+  if (value === 'minimal' || value === 'low') return 'low'
+  if (value === 'medium') return 'medium'
+  if (value === 'high') return 'high'
+  return 'xhigh'
+}
+const EFFORT_TIER_LABELS: Record<string, string> = {
+  off: '关闭', low: '炼气（低）', medium: '筑基（中）', high: '金丹（高）', xhigh: '元婴（极高）',
+}
+const EFFORT_TIER_ORDER = ['xhigh', 'high', 'medium', 'low', 'off']
+const efforts = computed(() => {
+  const byTier = new Map<string, ThinkingEffort>()
+  for (const option of effortOptionsForModel(activeModel.value, activeProvider.value ?? undefined, EFFORT_LABELS, EFFORT_ORDER)) {
+    const tier = effortTier(option.value)
+    const previous = byTier.get(tier)
+    if (!previous || EFFORT_ORDER.indexOf(option.value) > EFFORT_ORDER.indexOf(previous)) byTier.set(tier, option.value)
+  }
+  return [...byTier]
+    .sort(([left], [right]) => EFFORT_TIER_ORDER.indexOf(left) - EFFORT_TIER_ORDER.indexOf(right))
+    .map(([tier, value]) => ({ tier, value, label: EFFORT_TIER_LABELS[tier] }))
+})
 
 const filtered = computed(() => {
   const needle = query.value.trim().toLowerCase()
@@ -143,11 +164,11 @@ onMounted(() => {
           <section class="llm-col llm-efforts">
             <div class="llm-col-head"><SlidersHorizontal :size="14"/>思考强度</div>
             <div class="llm-col-body">
-              <button v-for="effort in efforts" :key="effort.value" type="button" class="llm-item"
-                :disabled="updating || !models.length" :aria-current="effort.value === thinkingEffort ? 'true' : undefined"
+              <button v-for="effort in efforts" :key="effort.tier" type="button" class="llm-item"
+                :disabled="updating || !models.length" :aria-current="effort.tier === effortTier(thinkingEffort) ? 'true' : undefined"
                 @click="select(activeModelId, effort.value, close)">
                 <strong>{{ effort.label }}</strong>
-                <Check v-if="effort.value === thinkingEffort" class="indicator" :size="15" />
+                <Check v-if="effort.tier === effortTier(thinkingEffort)" class="indicator" :size="15" />
               </button>
             </div>
           </section>

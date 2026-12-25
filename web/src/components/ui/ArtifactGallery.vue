@@ -3,8 +3,10 @@ import { defineAsyncComponent, computed, nextTick, onBeforeUnmount, ref, watch }
 import { FileText, Image, Download, X, Copy, ExternalLink } from '@lucide/vue'
 import { useWorkspace } from '../../stores/workspace'
 import { rpc } from '../../lib/rpc'
+const props = withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false })
 const PdfPreview = defineAsyncComponent(() => import('./PdfPreview.vue'))
 const ws = useWorkspace()
+const expanded = ref(true)
 const files = computed(() => {
   const unique = new Map<string, (typeof ws.sessionArtifacts)[number]>()
   for (const file of ws.sessionArtifacts) unique.set(file.relativePath, file)
@@ -126,11 +128,14 @@ document.addEventListener('keydown', key)
 onBeforeUnmount(() => document.removeEventListener('keydown', key))
 </script>
 <template>
-  <section v-if="files.length" class="artifact-gallery" aria-label="生成的文件">
-    <h3>
-      生成的文件 <small>{{ files.length }}</small>
-    </h3>
-    <div class="artifact-cards">
+  <section v-if="props.embedded || files.length" class="artifact-gallery" :class="{ 'is-embedded': props.embedded, 'is-collapsed': !expanded }" aria-label="生成的文件">
+    <header class="artifact-gallery-head">
+      <h3>生成的文件 <small>{{ files.length }}</small></h3>
+      <button type="button" class="artifact-collapse" :aria-expanded="expanded" :title="expanded ? '收起产物区' : '展开产物区'" @click="expanded = !expanded">{{ expanded ? '收起' : '展开' }}</button>
+    </header>
+    <div v-if="expanded" class="artifact-gallery-body">
+      <div v-if="!files.length" class="artifact-empty">当前会话还没有生成文件。执行导出、绘图或实验后，产物会出现在这里。</div>
+      <div v-else class="artifact-cards">
       <a
         v-for="file in files"
         :key="file.id"
@@ -152,8 +157,9 @@ onBeforeUnmount(() => document.removeEventListener('keydown', key))
           ></span
         ><ExternalLink :size="14"
       /></a>
+      </div>
+      <p v-if="message" role="status">{{ message }}</p>
     </div>
-    <p v-if="message" role="status">{{ message }}</p>
   </section>
   <Teleport to="body">
     <div v-if="menu" class="artifact-menu-mask" @click="menu = null" @contextmenu.prevent="menu = null">
@@ -215,16 +221,47 @@ onBeforeUnmount(() => document.removeEventListener('keydown', key))
   margin: 14px 0;
   min-width: 0;
 }
+.artifact-gallery.is-embedded {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 12px;
+  flex-direction: column;
+}
+.artifact-gallery-head {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 9px;
+}
 .artifact-gallery h3 {
   font-size: 13px;
   font-weight: 500;
   color: var(--color-ink-2);
-  margin: 0 0 9px;
+  min-width: 0;
+  margin: 0;
 }
 .artifact-gallery h3 small {
   color: var(--color-ink-4);
   margin-left: 4px;
 }
+.artifact-collapse {
+  flex: none;
+  padding: 4px 8px;
+  border: 1px solid var(--color-stroke-1);
+  border-radius: 7px;
+  background: var(--color-surface-2);
+  color: var(--color-ink-3);
+  font-size: 11px;
+  cursor: pointer;
+}
+.artifact-collapse:hover { color: var(--color-ink-1); border-color: var(--color-accent); }
+.artifact-gallery-body { min-height: 0; overflow: auto; }
+.artifact-gallery.is-embedded .artifact-gallery-body { flex: 1 1 auto; }
+.artifact-empty { padding: 24px 12px; color: var(--color-ink-3); font-size: 12px; line-height: 1.6; text-align: center; }
 .artifact-cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(245px, 100%), 1fr));

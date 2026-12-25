@@ -12,13 +12,14 @@ import type { SessionNode } from '../../stores/workbench';
 import { useTeamCluster } from '../../stores/team-cluster';
 import { APP_ICONS, ICON_SIZE, ICON_STROKE_WIDTH } from '../../lib/icons';
 
-const emit = defineEmits<{ openCode: [] }>();
+const emit = defineEmits<{ openCode: [newResearch?: boolean] }>();
 const wb = useWorkbench();
 const cluster = useTeamCluster();
 const canvasView = ref<'canvas' | 'timeline' | 'agents'>('canvas');
 const stageWrap = ref<HTMLElement | null>(null);
 const zoom = ref(1);
 const runPanelClosed = ref(false);
+const reloadMessage = ref('');
 const folded = ref<Set<string>>(new Set());
 const positions = ref<Record<string, { x: number; y: number }>>({});
 let stageObserver: ResizeObserver | null = null;
@@ -273,8 +274,24 @@ function teamDotClass(status: string): string {
   return `is-${status || 'idle'}`;
 }
 
-function goToCode(): void {
-  emit('openCode');
+function goToCode(newResearch = false): void {
+  emit('openCode', newResearch);
+}
+
+function goToCodeFromClick(): void {
+  goToCode(false);
+}
+
+function goToNewResearch(): void {
+  goToCode(true);
+}
+
+async function reloadArchive(): Promise<void> {
+  reloadMessage.value = '正在重新读取存档…';
+  await wb.refresh();
+  if (wb.selectedSessionId) await wb.loadRun(wb.selectedSessionId);
+  reloadMessage.value = wb.error ? `读取失败：${wb.error}` : '已读取最新存档';
+  window.setTimeout(() => { reloadMessage.value = ''; }, 2200);
 }
 
 watch(
@@ -332,9 +349,13 @@ onBeforeUnmount(() => {
         <button id="canvas-view-timeline" class="sc-view-btn" :class="{ active: canvasView === 'timeline' }" :aria-selected="canvasView === 'timeline'" aria-controls="session-canvas-panel" role="tab" @click="setTimelineView">时间线</button>
       </div>
       <div class="sc-canvas-controls" aria-label="画布控件">
-        <button class="sc-text-btn" :disabled="wb.refreshing" title="重新读取真实存档" @click="wb.refresh()">
+        <button class="sc-text-btn" :disabled="wb.refreshing" title="重新读取真实存档" @click="reloadArchive">
           <component :is="APP_ICONS.refresh" :size="ICON_SIZE.xs" :stroke-width="ICON_STROKE_WIDTH" aria-hidden="true" />
           {{ wb.refreshing ? '读取中' : '刷新' }}
+        </button>
+        <button class="sc-text-btn" title="进入 Code" @click="goToCodeFromClick">
+          <component :is="APP_ICONS.code" :size="ICON_SIZE.xs" :stroke-width="ICON_STROKE_WIDTH" aria-hidden="true" />
+          进入 Code
         </button>
         <template v-if="canvasView === 'canvas'">
           <button class="sc-icon-btn" title="缩小" aria-label="缩小" @click="zoomDir(-0.1)">
@@ -350,6 +371,7 @@ onBeforeUnmount(() => {
         </template>
       </div>
     </header>
+    <p v-if="reloadMessage" class="sc-reload-message" role="status">{{ reloadMessage }}</p>
 
     <div v-if="wb.error" class="sc-alert" role="alert">
       <span class="sc-alert-mark" aria-hidden="true">!</span>
@@ -358,7 +380,7 @@ onBeforeUnmount(() => {
 
     <div class="sc-body">
       <aside class="sc-sidebar" aria-label="团队记录">
-        <button class="sc-new-session" @click="goToCode">
+        <button class="sc-new-session" @click="goToCode(true)">
           <component :is="APP_ICONS.code" :size="ICON_SIZE.xs" :stroke-width="ICON_STROKE_WIDTH" aria-hidden="true" />
           <span>新建研究任务</span>
         </button>
@@ -380,7 +402,7 @@ onBeforeUnmount(() => {
           </button>
           <div v-if="!recentTeams.length" class="sc-tree-empty">暂无团队记录</div>
         </div>
-        <button class="sc-sidebar-code" @click="goToCode">
+        <button class="sc-sidebar-code" @click="goToCodeFromClick">
           <component :is="APP_ICONS.code" :size="ICON_SIZE.xs" :stroke-width="ICON_STROKE_WIDTH" aria-hidden="true" />
           <span>进入 Code</span>
         </button>
@@ -477,7 +499,7 @@ onBeforeUnmount(() => {
             <strong>当前存档没有可展示的角色任务</strong>
             <span>会话节点会在真实团队和任务写入运行时后出现。</span>
             <div class="sc-empty-actions">
-              <button class="sc-empty-action primary" @click="goToCode">新建研究任务</button>
+              <button class="sc-empty-action primary" @click="goToNewResearch">新建研究任务</button>
               <button class="sc-empty-action" :disabled="wb.refreshing" @click="wb.refresh()">重新读取存档</button>
             </div>
           </div>
@@ -802,6 +824,7 @@ onBeforeUnmount(() => {
   font-size: 12px;
   line-height: 1.5;
 }
+.sc-reload-message { margin: 0; padding: 6px 14px; border-bottom: 1px solid var(--color-stroke-1); color: var(--color-ink-3); font-size: 12px; }
 .sc-alert-mark {
   display: inline-flex;
   width: 17px;

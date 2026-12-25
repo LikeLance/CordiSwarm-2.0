@@ -24,13 +24,13 @@ import ConversationStats from './ConversationStats.vue'
 import ComposerModeBar from './ComposerModeBar.vue'
 import ProjectInitPanel from '../ProjectInitPanel.vue'
 import { useTeamCluster } from '../../stores/team-cluster'
-import ArtifactGallery from './ArtifactGallery.vue'
 import PlanReviewCard from './PlanReviewCard.vue'
 import RunControlBar from './RunControlBar.vue'
 import ClusterWorkspace from '../cluster/ClusterWorkspace.vue'
 import SessionCanvas from '../workbench/SessionCanvas.vue'
 import ResultsPanel from '../workbench/ResultsPanel.vue'
 import MemorySystem from '../memory/MemorySystem.vue'
+import { rpc } from '../../lib/rpc'
 
 const props = defineProps<{ initActive?: boolean; init: Record<string, unknown> | null; initBusy?: boolean; initError?: string }>()
 const emit = defineEmits<{ (event: 'confirm'): void; (event: 'draft'): void; (event: 'exit'): void; (event: 'new-session'): void }>()
@@ -102,6 +102,21 @@ interface TrajRow {
 const trajFilter = ref('')
 const trajOpenId = ref<string | null>(null)
 const ctxOpenIds = ref<Record<string, boolean>>({})
+const contextBudget = ref<{ usedTokens: number; windowTokens: number; windowSource: string; percent: number; estimated: boolean; sections: Array<{ label: string; tokens: number; count: number }> } | null>(null)
+const contextMemory = ref<{ enabled: boolean; automatic: boolean; entries: Array<{ id: string; text: string; source: string }> } | null>(null)
+let contextLoadGeneration = 0
+const contextSections = computed(() => contextBudget.value?.sections ?? [])
+const contextAttachments = computed(() => ws.pendingAttachments ?? [])
+const contextArtifacts = computed(() => ws.sessionArtifacts ?? [])
+const contextMemoryEntries = computed(() => contextMemory.value?.entries ?? [])
+const contextMemoryState = computed(() => {
+  if (!contextMemory.value) return '未读取'
+  if (!contextMemory.value.enabled) return '已关闭'
+  return contextMemory.value.automatic ? '已启用 · 自动学习' : '已启用 · 手动维护'
+})
+const thinkingEffortLabels: Record<string, string> = {
+  off: '关闭', minimal: '炼气（低）', low: '炼气（低）', medium: '筑基（中）', high: '金丹（高）', xhigh: '元婴（极高）', max: '元婴（极高）',
+}
 
 const messages = computed(() => ws.messages)
 
@@ -404,7 +419,7 @@ const contextRuntime = computed(() => {
     provider: status?.providerName || '—',
     model: status?.model || '—',
     protocol: status?.protocol || '—',
-    thinking: status?.thinkingEffort || 'off',
+    thinking: thinkingEffortLabels[status?.thinkingEffort || 'off'] || status?.thinkingEffort || '关闭',
     baseUrl: status?.baseUrl || '—',
     access: ws.sessionAccessMode || ws.selectedAccessMode,
     preset: presetName.value || '—',
@@ -414,8 +429,37 @@ const contextRuntime = computed(() => {
     promptTokens: stats?.promptTokens ?? 0,
     completionTokens: stats?.completionTokens ?? 0,
     knowledge: wb.kbStats.entryCount,
+    usedTokens: contextBudget.value?.usedTokens ?? 0,
+    windowTokens: contextBudget.value?.windowTokens ?? 0,
+    contextPercent: contextBudget.value?.percent ?? 0,
   }
 })
+
+async function loadContextDetails(): Promise<void> {
+  const sessionId = ws.sessionId
+  const generation = ++contextLoadGeneration
+  if (!sessionId) {
+    contextBudget.value = null
+    return
+  }
+  const [budgetReply, memoryReply] = await Promise.all([
+    rpc.call('context.budget.snapshot', { sessionId }),
+    rpc.call('user.memory.get'),
+  ])
+  if (generation !== contextLoadGeneration || ws.sessionId !== sessionId) return
+  if (budgetReply.ok) {
+    const raw = budgetReply.result as { budget?: { usedTokens?: number; windowTokens?: number; windowSource?: string; percent?: number; estimated?: boolean }; sections?: Array<{ key?: string; label?: string; tokens?: number; count?: number }> }
+    contextBudget.value = {
+      usedTokens: raw.budget?.usedTokens ?? 0,
+      windowTokens: raw.budget?.windowTokens ?? 0,
+      windowSource: raw.budget?.windowSource ?? '未提供',
+      percent: raw.budget?.percent ?? 0,
+      estimated: raw.budget?.estimated === true,
+      sections: (raw.sections ?? []).map((item) => ({ label: item.label ?? item.key ?? '未命名', tokens: item.tokens ?? 0, count: item.count ?? 0 })),
+    }
+  } else contextBudget.value = null
+  if (memoryReply.ok) contextMemory.value = memoryReply.result as typeof contextMemory.value
+}
 
 /** 运行中且草稿为空时发送键变停止键（与参考实现一致）。 */
 /** 发送按钮三态：空闲=发送；轮次进行中+有草稿=排队发送；轮次进行中+空草稿=中断。 */
@@ -429,6 +473,14 @@ function send() {
   activeTab.value = '对话'
   input.value?.focus()
   void ws.sendMessage(value)
+}
+
+function openCodeFromCanvas(newResearch = false): void {
+  if (newResearch) {
+    ws.startNewSession()
+    ws.setWorkMode('research')
+  }
+  activeTab.value = '对话'
 }
 
 function autoGrow() {
@@ -532,6 +584,9 @@ watch(
 )
 
 watch(() => ws.typing, syncClock, { immediate: true })
+watch(() => [ws.sessionId, activeTab.value] as const, ([, tab]) => {
+  if (tab === '上下文') void loadContextDetails()
+}, { immediate: true })
 
 /** 会话变化时读取该会话的团队集群；右栏任务管理在打开时按同一数据源刷新。 */
 watch(
@@ -647,7 +702,7 @@ watch(
 
         <template v-else-if="activeTab === '会话画布'">
           <section class="cs-tab-embed" aria-label="会话画布">
-            <SessionCanvas />
+            <SessionCanvas @open-code="openCodeFromCanvas" />
           </section>
         </template>
 
@@ -670,7 +725,45 @@ watch(
               <article><span>知识索引</span><strong>{{ contextRuntime.knowledge }}</strong></article>
               <article><span>轮 / 步</span><strong>{{ contextRuntime.turns }} / {{ contextRuntime.steps }}</strong></article>
               <article><span>token 入/出</span><strong class="mono">{{ contextRuntime.promptTokens }} / {{ contextRuntime.completionTokens }}</strong></article>
+              <article><span>上下文用量</span><strong class="mono">{{ contextRuntime.usedTokens }} / {{ contextRuntime.windowTokens || '—' }} · {{ contextRuntime.contextPercent }}%</strong></article>
+              <article><span>工作区路径</span><strong class="mono" :title="ws.activeWorkspacePath || '未设置'">{{ ws.activeWorkspacePath || '未设置' }}</strong></article>
               <article><span>Base URL</span><strong class="mono" :title="contextRuntime.baseUrl">{{ contextRuntime.baseUrl }}</strong></article>
+            </div>
+
+            <div class="cs-ctx-section">
+              <h3>上下文预算分区</h3>
+              <div v-if="!contextBudget" class="cs-ctx-empty">暂无可用预算快照，运行时连接后会显示真实估算。</div>
+              <div v-else class="cs-ctx-budget">
+                <div class="cs-ctx-budget-bar"><span :style="{ width: `${Math.min(100, Math.max(0, contextRuntime.contextPercent))}%` }" /></div>
+              <small>{{ contextBudget.estimated ? '估算 token' : '运行时计量' }} · {{ contextRuntime.usedTokens }} / {{ contextRuntime.windowTokens || '未知窗口' }} · 窗口来源 {{ contextBudget.windowSource }}</small>
+                <ul v-if="contextSections.length" class="cs-ctx-status">
+                  <li v-for="section in contextSections" :key="section.label"><span class="cs-ctx-chip">{{ section.label }}</span><span>{{ section.count }} 项</span><span class="mono">{{ section.tokens }} token</span></li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="cs-ctx-section">
+              <h3>待发送附件</h3>
+              <div v-if="!contextAttachments.length" class="cs-ctx-empty">当前草稿没有待发送附件</div>
+              <ul v-else class="cs-ctx-status">
+                <li v-for="item in contextAttachments" :key="item.path"><span class="cs-ctx-chip is-context">{{ item.kind || '文件' }}</span><span :title="item.path">{{ item.name }}</span><span class="mono">待发送</span></li>
+              </ul>
+            </div>
+
+            <div class="cs-ctx-section">
+              <h3>会话产物</h3>
+              <div v-if="!contextArtifacts.length" class="cs-ctx-empty">本会话尚未登记产物</div>
+              <ul v-else class="cs-ctx-status">
+                <li v-for="item in contextArtifacts" :key="item.id"><span class="cs-ctx-chip is-run">{{ item.kind }}</span><span :title="item.relativePath">{{ item.relativePath }}</span><span class="mono">{{ item.bytes ? `${Math.ceil(item.bytes / 1024)} KB` : '文件' }}</span></li>
+              </ul>
+            </div>
+
+            <div class="cs-ctx-section">
+              <h3>用户记忆</h3>
+              <div class="cs-ctx-memory-summary"><span class="cs-ctx-chip is-context">{{ contextMemoryState }}</span><strong>{{ contextMemoryEntries.length }} 条</strong><span>来自记忆系统的长期偏好会在后续会话中作为上下文使用。</span></div>
+              <ul v-if="contextMemoryEntries.length" class="cs-ctx-status">
+                <li v-for="entry in contextMemoryEntries.slice(0, 8)" :key="entry.id"><span class="cs-ctx-chip">{{ entry.source || '用户' }}</span><span>{{ entry.text }}</span><span class="mono">记忆</span></li>
+              </ul>
             </div>
 
             <div class="cs-ctx-section">
@@ -820,7 +913,6 @@ watch(
               @confirm="emit('confirm')" @draft="emit('draft')" @answer="(text) => ws.sendMessage(text)" @exit="emit('exit')" />
           </div>
           <section v-if="ws.sessionApproval?.status === 'pending' && ws.sessionApproval.kind !== 'plan'" class="cs-tool-approval" aria-label="待确认操作"><strong>执行前需要确认</strong><pre>{{ ws.sessionApproval.summary }}</pre><div><button type="button" :disabled="ws.approvalBusy" @click="ws.resolveApproval('approve')">允许并继续</button><button type="button" :disabled="ws.approvalBusy" @click="ws.resolveApproval('reject')">拒绝</button></div><small>确认后自动执行原操作，无需重新发送命令。</small></section>
-          <ArtifactGallery />
           <PlanReviewCard />
           <!-- 运行状态行：跟着整轮，位于消息列末，不随步骤闪烁 -->
           <p v-if="ws.typing && ws.sessionApproval?.status !== 'pending'" class="cs-turn-status cs-running-line" role="status" aria-live="polite">
@@ -836,7 +928,7 @@ watch(
       </div>
     </main>
 
-    <footer class="cs-conversation-footer">
+    <footer v-if="activeTab === '对话'" class="cs-conversation-footer">
       <RunControlBar />
       <div class="cs-conversation-modebar"><ComposerModeBar /></div>
       <div class="cs-conversation-composer">
@@ -919,7 +1011,7 @@ watch(
 .cs-conversation-tools { display: inline-flex; flex: none; align-items: center; gap: 6px; margin-left: auto; padding-right: 2px; }
 .cs-conversation-tools button { display: inline-flex; width: 26px; height: 26px; align-items: center; justify-content: center; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--color-ink-3); cursor: pointer; transition: color .16s var(--ease-out), background .16s var(--ease-out), box-shadow .16s var(--ease-out); }
 .cs-conversation-tools button:hover { color: var(--color-accent-ink); background: color-mix(in srgb, var(--color-accent) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-accent) 30%, transparent); }
-.cs-message-list { position: relative; display: flex; min-height: 0; flex-direction: column; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding: 16px max(16px, calc((100% - var(--chat-w)) / 2)); }
+.cs-message-list { position: relative; display: flex; min-width: 0; min-height: 0; flex-direction: column; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding: 16px max(16px, calc((100% - var(--chat-w)) / 2)); }
 /* 画布与看板标签使用整幅宽度：去掉聊天轴的水平居中留白 */
 .cs-message-list.is-wide { padding-inline: 16px; }
 /* 看板类标签给列一个确定高度，让面板自带的 height:100% / overflow:auto 生效 */
@@ -928,7 +1020,7 @@ watch(
 .cs-message-list.is-fill .cs-tab-embed > :first-child { flex: none; }
 .cs-message-list.is-fill .cs-tab-embed > :last-child { min-height: 0; flex: 1 1 auto; }
 .cs-message-list::-webkit-scrollbar { width: 8px; }
-.cs-message-column { display: flex; min-width: 0; flex: 1 0 auto; flex-direction: column; }
+.cs-message-column { display: flex; width: 100%; max-width: 100%; min-width: 0; flex: 1 0 auto; flex-direction: column; }
 .cs-message-empty { display: grid; flex: 1; place-items: center; color: var(--color-ink-3); font-size: 13px; line-height: 18px; }
 /* 加载更早：列首居中胶囊按钮 */
 .cs-load-earlier { display: flex; justify-content: center; margin-bottom: var(--flow-gap); }
@@ -1097,13 +1189,22 @@ h5.cs-heading, h6.cs-heading { margin: 16px 0; font-size: 14px; line-height: 24p
 .cs-traj-inspector dt { color: var(--color-ink-4); font-size: 11px; }
 .cs-traj-inspector dd { margin: 0; font-size: 12px; }
 .cs-traj-detail { max-height: 240px; overflow: auto; margin: 0; white-space: pre-wrap; word-break: break-word; color: var(--color-ink-2); font-family: var(--font-mono); font-size: 11px; line-height: 1.55; }
-.cs-ctx-runtime { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
-.cs-ctx-runtime article { display: grid; gap: 2px; padding: 8px 10px; border: 1px solid var(--color-stroke-1); border-radius: 10px; background: var(--color-surface-1); }
+.cs-ctx { width: 100%; max-width: 100%; min-width: 0; overflow-x: hidden; }
+.cs-ctx-runtime { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 8px; }
+.cs-ctx-runtime article { display: grid; min-width: 0; gap: 2px; padding: 8px 10px; border: 1px solid var(--color-stroke-1); border-radius: 10px; background: var(--color-surface-1); }
 .cs-ctx-runtime span { color: var(--color-ink-4); font-size: 11px; }
-.cs-ctx-runtime strong { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-ctx-runtime strong { min-width: 0; font-size: 12px; overflow-wrap: anywhere; word-break: break-word; }
+.cs-ctx-budget { display: grid; gap: 7px; padding: 10px 12px; border: 1px solid var(--color-stroke-1); border-radius: 10px; background: var(--color-surface-1); }
+.cs-ctx-budget-bar { height: 8px; overflow: hidden; border-radius: 999px; background: var(--color-surface-3); }
+.cs-ctx-budget-bar span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--color-accent), #8b5cf6); transition: width .2s ease; }
+.cs-ctx-budget small { color: var(--color-ink-3); font-size: 11px; }
+.cs-ctx-memory-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 10px 12px; border: 1px solid var(--color-stroke-1); border-radius: 10px; background: var(--color-surface-1); color: var(--color-ink-3); font-size: 12px; }
+.cs-ctx-memory-summary strong { color: var(--color-ink-1); }
+.cs-ctx-section { min-width: 0; }
 .cs-ctx-section h3 { margin: 4px 0 6px; font-size: 13px; font-weight: 650; }
 .cs-ctx-item, .cs-ctx-card { margin-bottom: 6px; border: 1px solid var(--color-stroke-1); border-radius: 10px; background: var(--color-surface-1); padding: 8px 10px; }
 .cs-ctx-item summary, .cs-ctx-card header { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 8px; cursor: pointer; list-style: none; }
+.cs-ctx-card header > * { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .cs-ctx-item summary::-webkit-details-marker { display: none; }
 .cs-ctx-sum { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-ink-2); font-size: 12px; }
 .cs-ctx-item p, .cs-ctx-card p { margin: 8px 0 0; color: var(--color-ink-3); font-size: 12px; line-height: 1.55; white-space: pre-wrap; overflow-wrap:anywhere; }
@@ -1112,7 +1213,8 @@ h5.cs-heading, h6.cs-heading { margin: 16px 0; font-size: 14px; line-height: 24p
 .cs-ctx-chip.is-reasoning { color: var(--color-warn, #d97706); }
 .cs-ctx-chip.is-context, .cs-ctx-chip.is-run { color: var(--color-accent); }
 .cs-ctx-status { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
-.cs-ctx-status li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: start; padding: 6px 8px; border: 1px solid var(--color-stroke-1); border-radius: 8px; background: var(--color-surface-1); font-size: 12px; color: var(--color-ink-2); }
+.cs-ctx-status li { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(auto, max-content); gap: 8px; min-width: 0; align-items: start; padding: 6px 8px; border: 1px solid var(--color-stroke-1); border-radius: 8px; background: var(--color-surface-1); font-size: 12px; color: var(--color-ink-2); }
+.cs-ctx-status li > span:nth-child(2) { min-width: 0; overflow-wrap: anywhere; word-break: break-word; }
 .cs-ctx-status .mono { color: var(--color-ink-4); }
 .mono { font-family: var(--font-mono); font-size: 11px; }
 @media (max-width: 720px) {

@@ -173,6 +173,26 @@ describe('SessionCanvas archive rendering', () => {
     expect(wrapper.find('.sc-pipeline').exists()).toBe(false);
   });
 
+  it('画布的进入 Code 与新建研究入口都会触发会话操作', async () => {
+    const workbench = useWorkbench();
+    const archive = makeArchive();
+    archive.teams = [];
+    archive.tasks = [];
+    archive.latest = { teamId: null, outcome: null, experiment: null };
+    archive.experiments = [];
+    archive.integrity.counts = { teams: 0, tasks: 0, attempts: 0, events: 0, outcomes: 0, experiences: 0, experiments: 0, knowledge: 0 };
+    workbench.archive = archive;
+    workbench.canvas = makeCanvas(archive);
+
+    const wrapper = mount(SessionCanvas, { global: { plugins: [pinia] } });
+    await nextTick();
+
+    await wrapper.get('button[title="进入 Code"]').trigger('click');
+    await wrapper.get('.sc-new-session').trigger('click');
+
+    expect(wrapper.emitted('openCode')).toEqual([[false], [true]]);
+  });
+
   it('画布展示真实运行阶段、进度、异常与产物入口', async () => {
     const wb = useWorkbench();
     wb.archive = makeArchive();

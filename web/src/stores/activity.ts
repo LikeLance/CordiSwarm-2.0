@@ -48,7 +48,7 @@ export const useActivity = defineStore('activity', () => {
   const error = ref('')
   const sampled = ref('')
   const prefs = ref({ pins: [] as string[], stars: [] as string[], recent: [] as string[], monitor: '', seen: {} as Record<string,string> })
-  const dock = ref<'monitor'|'plugins'>('monitor')
+  const dock = ref<'monitor'|'plugins'|'artifacts'>('monitor')
   const section = ref('概览')
   const filter = ref('all')
   const active = computed(() => sessions.value.filter(s => !s.subagent && ['running','queued'].includes(stateOf(s).key)))

@@ -99,6 +99,25 @@ describe('workspace 共享会话', () => {
     expect(create).toBeUndefined();
   });
 
+  it('按选择的父目录创建并注册独立工作区', async () => {
+    const calls = stubRpc((call) => {
+      if (call.method === 'workspace.create') return { ok: true, result: { id: 'ws-custom', name: 'new-lab', path: 'C:\\Research\\new-lab' } };
+      if (call.method === 'workspace.list') return { ok: true, result: { items: [{ id: 'ws-custom', name: 'new-lab', path: 'C:\\Research\\new-lab' }] } };
+      if (call.method === 'agent.session.list') return { ok: true, result: { sessions: [], workspaces: [] } };
+      return { ok: true, result: sessionView };
+    });
+    const ws = useWorkspace();
+
+    const created = await ws.createRuntimeWorkspace('new-lab', 'C:\\Research');
+
+    expect(created).toBe(true);
+    expect(calls.find((call) => call.method === 'workspace.create')?.params).toEqual({
+      name: 'new-lab',
+      path: 'C:\\Research\\new-lab',
+    });
+    expect(ws.sessionWorkspaceId).toBe('ws-custom');
+  });
+
   it('项目确认返回新工作区后立即更新当前选择', async () => {
     stubRpc((call) => {
       if (call.method === 'project.init.confirm') return { ok: true, result: { session: { id: 'sess-new', init: { phase: 'created' } }, workspace: { id: 'ws-project', name: 'project', path: '/isolated/project' } } };

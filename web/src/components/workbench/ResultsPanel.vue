@@ -2,16 +2,20 @@
 import { computed, ref, watch } from 'vue'
 import { Download, FileText } from '@lucide/vue'
 import { rpc } from '../../lib/rpc'
-import { comparable, comparison, formatReport, numberText, purposes, type Experiment } from '../../lib/results'
+import { comparable, comparison, numberText, purposes, type Experiment } from '../../lib/results'
 import { useActivity } from '../../stores/activity'
+import { useWorkspace } from '../../stores/workspace'
 
 const props = defineProps<{ sessionId: string; runId: string; compact?: boolean }>()
 const hub = useActivity()
+const ws = useWorkspace()
 const items = ref<Experiment[]>([])
 const error = ref('')
 const busy = ref(true)
 const opened = ref('')
 const content = ref('')
+const exportBusy = ref('')
+const exportMessage = ref('')
 const rows = computed(() => comparison(items.value))
 const statuses: Record<string,string> = { pending:'等待', queued:'排队中', running:'执行中', succeeded:'已完成', failed:'失败', stopped:'已停止', paused:'已暂停', unknown:'待核实' }
 let revision = 0
@@ -37,13 +41,18 @@ async function show(id: string) {
   const data = reply.result as { content?: string; hasMore?: boolean }
   content.value = reply.ok ? (data.content ?? '') + (data.hasMore ? '\n… 仅预览前 64 KiB' : '') : reply.error ?? '读取失败'
 }
-function download(format:'md'|'csv') {
-  const blob = new Blob([formatReport(items.value,format,props.runId)], { type:format === 'csv' ? 'text/csv' : 'text/markdown' })
-  const link = document.createElement('a')
-  link.href = URL.createObjectURL(blob)
-  link.download = '实验对比-' + props.runId + '.' + format
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+async function download(format:'md'|'csv'|'pdf'|'docx') {
+  exportBusy.value = format
+  exportMessage.value = ''
+  const reply = await rpc.call('swarm.run.export', { sessionId: props.sessionId, runId: props.runId, format })
+  exportBusy.value = ''
+  if (!reply.ok) {
+    exportMessage.value = reply.error ?? '导出失败'
+    return
+  }
+  const artifact = (reply.result as { artifact?: { relativePath?: string } } | undefined)?.artifact
+  exportMessage.value = artifact?.relativePath ? `已导出到 ${artifact.relativePath}` : '已导出并登记为会话产物'
+  await ws.refreshSession()
 }
 const bars = computed(() => rows.value.filter(r => r.delta !== undefined))
 function range(metric: NonNullable<(typeof rows.value)[number]['metric']>) {
@@ -53,10 +62,11 @@ function range(metric: NonNullable<(typeof rows.value)[number]['metric']>) {
 <template>
   <section class="evidence" :class="{ compact }" aria-label="实验结果">
     <header><strong>实验对比</strong>
-      <button v-for="format in ['md','csv'] as const" :key="format" :disabled="!items.length" @click="download(format)">
-        <Download :size="13"/>{{ format === 'md' ? 'Markdown' : 'CSV' }}
+      <button v-for="format in ['md','csv','pdf','docx'] as const" :key="format" :disabled="!items.length || !!exportBusy" @click="download(format)">
+        <Download :size="13"/>{{ exportBusy === format ? '导出中…' : format === 'md' ? 'Markdown' : format === 'csv' ? 'CSV' : format.toUpperCase() }}
       </button>
     </header>
+    <p v-if="exportMessage" role="status">{{ exportMessage }}</p>
     <p v-if="error" role="alert">{{ error }}</p>
     <p v-else-if="busy">读取实验记录…</p>
     <p v-else-if="!items.length">本次运行尚无实验记录</p>

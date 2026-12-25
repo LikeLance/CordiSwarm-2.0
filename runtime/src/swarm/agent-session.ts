@@ -1343,7 +1343,7 @@ export class AgentSessionService {
       typeof state.charter.json.title === "string" && state.charter.json.title.trim() !== ""
         ? state.charter.json.title.trim()
         : session.title;
-    const workspace = createWorkspace(title, this.cfg);
+    const workspace = createWorkspace(title, undefined, this.cfg);
     writeProjectCharter(workspace.id, state.charter.markdown, state.charter.json, this.cfg);
     const confirmedAt = new Date().toISOString();
     const nextInit: ProjectInitState = {
@@ -1711,17 +1711,46 @@ export class AgentSessionService {
     });
     if (!inside) throw new RuntimeError("ACCESS_DENIED", `附件必须位于已注册的工作区内：${input}`);
     const stats = statSync(real);
-    if (!stats.isFile()) throw new RuntimeError("INVALID_INPUT", "附件必须是文件");
-    if (stats.size > MAX_ATTACHMENT_BYTES) {
-      throw new RuntimeError("INVALID_INPUT", `附件超过 ${Math.round(MAX_ATTACHMENT_BYTES / (1024 * 1024))} MiB`);
-    }
+    if (!stats.isFile() && !stats.isDirectory()) throw new RuntimeError("INVALID_INPUT", "附件必须是文件或文件夹");
     const root = path.join(this.cfg.agentWorkspaceRoot, sessionId.replace(/[^a-zA-Z0-9._-]/g, "_"));
     const targetDir = path.join(root, "attachments");
     mkdirSync(targetDir, { recursive: true });
-    const target = path.join(targetDir, path.basename(real));
-    copyFileSync(real, target);
-    const kind: MessageAttachment["kind"] = /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(target) ? "image" : "file";
-    return { path: path.relative(root, target).replace(/\\/g, "/"), kind, bytes: stats.size };
+    const baseName = path.basename(real) || "附件";
+    const extension = path.extname(baseName);
+    const stem = extension ? baseName.slice(0, -extension.length) : baseName;
+    const target = path.join(targetDir, existsSync(path.join(targetDir, baseName)) ? `${stem}-${shortId("att")}${extension}` : baseName);
+    let bytes = 0;
+    if (stats.isFile()) {
+      if (stats.size > MAX_ATTACHMENT_BYTES) {
+        throw new RuntimeError("INVALID_INPUT", `附件超过 ${Math.round(MAX_ATTACHMENT_BYTES / (1024 * 1024))} MiB`);
+      }
+      copyFileSync(real, target);
+      bytes = stats.size;
+    } else {
+      const copyDirectory = (sourceDir: string, targetDirectory: string): void => {
+        mkdirSync(targetDirectory, { recursive: true });
+        for (const entry of readdirSync(sourceDir, { withFileTypes: true })) {
+          if (entry.isSymbolicLink()) continue;
+          const sourceItem = path.join(sourceDir, entry.name);
+          const targetItem = path.join(targetDirectory, entry.name);
+          if (entry.isDirectory()) {
+            copyDirectory(sourceItem, targetItem);
+          } else if (entry.isFile()) {
+            const itemBytes = statSync(sourceItem).size;
+            if (itemBytes > MAX_ATTACHMENT_BYTES) {
+              throw new RuntimeError("INVALID_INPUT", `文件 ${entry.name} 超过 ${Math.round(MAX_ATTACHMENT_BYTES / (1024 * 1024))} MiB`);
+            }
+            copyFileSync(sourceItem, targetItem);
+            bytes += itemBytes;
+          }
+        }
+      };
+      copyDirectory(real, target);
+    }
+    const kind: MessageAttachment["kind"] = stats.isDirectory()
+      ? "dir"
+      : /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(target) ? "image" : "file";
+    return { path: path.relative(root, target).replace(/\\/g, "/"), kind, bytes };
   }
 
   /** 挂载单个能力；失败不影响其余能力与对话本身。 */

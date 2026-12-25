@@ -2,6 +2,7 @@ import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import SpeechInput from '../ui/SpeechInput.vue'
+import { readableSpeechError } from '../../lib/speech'
 import ArtifactGallery from '../ui/ArtifactGallery.vue'
 import { useWorkspace } from '../../stores/workspace'
 import { rpc } from '../../lib/rpc'
@@ -71,5 +72,20 @@ describe('对话输入与附件', () => {
     await flushPromises()
     expect(document.querySelector('.artifact-preview')).toBeNull()
     wrapper.unmount()
+  })
+
+  it('右侧产物区在没有文件时显示说明并可收拢', async () => {
+    const wrapper = mount(ArtifactGallery, { props: { embedded: true } })
+    expect(wrapper.text()).toContain('还没有生成文件')
+    expect(wrapper.get('.artifact-gallery').attributes('aria-label')).toBe('生成的文件')
+    await wrapper.get('.artifact-collapse').trigger('click')
+    expect(wrapper.get('.artifact-collapse').attributes('aria-expanded')).toBe('false')
+    expect(wrapper.find('.artifact-gallery-body').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('语音服务 HTTP 550 显示可操作的错误说明', async () => {
+    expect(readableSpeechError(new Error('Error: 语音转写失败（HTTP 550）。已检查接口路径'))).toContain('语音服务暂时不可用（HTTP 550）')
+    expect(readableSpeechError('Error: HTTP 404')).toContain('/v1/audio/transcriptions')
   })
 })

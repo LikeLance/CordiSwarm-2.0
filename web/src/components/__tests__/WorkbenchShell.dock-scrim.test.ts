@@ -95,4 +95,22 @@ describe('workbench shell dock scrim', () => {
 
     expect(workbench.dockCollapsed).toBe(false);
   });
+
+  it('opens the right-side artifact area and lets it collapse', async () => {
+    const workbench = useWorkbench();
+    workbench.setDockCollapsed(false);
+    await mountAtWidth(1400);
+
+    const artifactsTab = [...document.querySelectorAll<HTMLButtonElement>('.dock-nav button')]
+      .find((button) => button.textContent?.includes('产物'));
+    expect(artifactsTab).toBeTruthy();
+    artifactsTab?.click();
+    await flushPromises();
+    expect(document.querySelector('.artifact-gallery')).not.toBeNull();
+    expect(document.body.textContent).toContain('还没有生成文件');
+
+    document.querySelector<HTMLButtonElement>('.artifact-collapse')?.click();
+    await nextTick();
+    expect(document.querySelector('.artifact-gallery-body')).toBeNull();
+  });
 });

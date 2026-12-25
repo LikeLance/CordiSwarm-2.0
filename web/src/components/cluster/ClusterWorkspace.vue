@@ -123,6 +123,33 @@ function goSessionCanvas() {
   workbench.setView('canvas');
 }
 
+async function toggleFullscreen(): Promise<void> {
+  const root = clusterRoot.value
+  if (!root) return
+  if (document.fullscreenElement === root) {
+    await document.exitFullscreen().catch(() => {})
+    fullscreen.value = false
+    fullscreenFallback.value = false
+    return
+  }
+  try {
+    if (root.requestFullscreen) {
+      await root.requestFullscreen()
+      fullscreen.value = true
+      fullscreenFallback.value = false
+      return
+    }
+  } catch {
+    // WebView 或浏览器策略阻止全屏时使用应用内最大化。
+  }
+  fullscreenFallback.value = !fullscreenFallback.value
+}
+
+function onFullscreenChange(): void {
+  fullscreen.value = document.fullscreenElement === clusterRoot.value
+  if (!fullscreen.value) fullscreenFallback.value = false
+}
+
 /** 团队任务图：团队看板真实快照（只读展示，不暴露内部标识与原文）。 */
 interface TeamBoardView {
   teamId: string
@@ -134,6 +161,9 @@ interface TeamBoardView {
 const boards = ref<TeamBoardView[]>([])
 const boardError = ref('')
 const selectedTaskId = ref('')
+const clusterRoot = ref<HTMLElement | null>(null)
+const fullscreen = ref(false)
+const fullscreenFallback = ref(false)
 
 const board = computed<TeamBoardView | null>(() => {
   if (!sessionId.value) return null
@@ -163,6 +193,7 @@ async function loadBoards(): Promise<void> {
 }
 
 onMounted(() => {
+  document.addEventListener('fullscreenchange', onFullscreenChange)
   void cluster.init();
   void teams.load(workspace.sessionId);
   void loadBoards();
@@ -175,12 +206,13 @@ watch(sessionId, (id) => {
 });
 
 onUnmounted(() => {
+  document.removeEventListener('fullscreenchange', onFullscreenChange)
   cluster.stopPolling();
 });
 </script>
 
 <template>
-  <div class="cw-root">
+  <div ref="clusterRoot" class="cw-root" :class="{ 'cw-fullscreen-fallback': fullscreenFallback }">
     <header class="cw-head">
       <div class="cw-title">
         <component :is="APP_ICONS.cluster" :size="ICON_SIZE.md" :stroke-width="ICON_STROKE_WIDTH" aria-hidden="true" />
@@ -193,6 +225,7 @@ onUnmounted(() => {
         <span class="cw-pill" :class="cluster.rpcOk ? 'ok' : 'bad'">{{ cluster.rpcOk ? 'RPC 已连接' : 'RPC 未连接' }}</span>
         <button class="cw-btn" type="button" :disabled="refreshing || cluster.running" @click="refreshAll">刷新</button>
         <button class="cw-btn" type="button" @click="goSessionCanvas">会话画布</button>
+        <button class="cw-btn" type="button" @click="toggleFullscreen">{{ fullscreen || fullscreenFallback ? '退出全屏' : '全屏拓扑' }}</button>
       </div>
     </header>
 
@@ -377,6 +410,8 @@ onUnmounted(() => {
 
 <style scoped>
 .cw-root { display: grid; grid-template-rows: auto auto auto auto minmax(280px, 1fr) minmax(140px, 200px); gap: 10px; height: 100%; min-height: 0; padding: 12px 14px 16px; overflow: hidden; }
+.cw-root.cw-fullscreen-fallback { position: fixed; z-index: 100; inset: 0; height: 100dvh; padding: 16px; background: var(--color-surface-0); }
+.cw-root:fullscreen { width: 100vw; height: 100vh; padding: 16px; background: var(--color-surface-0); }
 .cw-root:has(.cw-main.is-wide) { grid-template-rows: auto auto auto auto minmax(320px, 1fr); }
 .cw-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .cw-title { display: flex; min-width: 0; align-items: center; gap: 10px; }
@@ -411,7 +446,7 @@ onUnmounted(() => {
 .cw-metric.hint { grid-column: 1 / -1; }
 .cw-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 300px); gap: 10px; min-height: 0; }
 .cw-main.is-wide { grid-template-columns: minmax(0, 1fr); }
-.cw-main.is-wide .cw-view-body { min-height: 420px; }
+.cw-main.is-wide .cw-view-body { min-height: min(720px, 70vh); }
 .cw-view, .cw-panel, .cw-events { min-width: 0; min-height: 0; border: 1px solid var(--color-stroke-1); border-radius: 12px; background: var(--color-surface-1); overflow: hidden; }
 .cw-view { display: flex; flex-direction: column; }
 .cw-view-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--color-stroke-1); }

@@ -22,6 +22,7 @@ VIAddVersionKey "LegalCopyright" "LikeLance · CordiSwarm"
 !define MUI_WELCOMEPAGE_TITLE "安装 CordiSwarm 2.0"
 !define MUI_WELCOMEPAGE_TEXT "在本机使用智能体对话、管理科研任务、查看蜂群协作与实验结果。$\r$\n$\r$\n程序将安装到当前账户，并创建桌面和开始菜单快捷方式。$\r$\n$\r$\n首次启动时可配置自己的 AI 模型服务。若电脑缺少 WebView2，安装时将联网获取 Microsoft 运行时。"
 !insertmacro MUI_PAGE_WELCOME
+!insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_RUN "$INSTDIR\CordiSwarm.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "启动 CordiSwarm"

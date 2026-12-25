@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { Component } from 'vue'
-import { Archive, ArchiveRestore, GitFork, Pencil, Trash2, Pin, Star, Radio, PanelRightClose, PanelRightOpen, Blocks, Network, Sparkles, ArrowUpRight, Cpu, Ellipsis, FolderPlus, X } from '@lucide/vue'
+import { Archive, ArchiveRestore, GitFork, Pencil, Trash2, Pin, Star, Radio, PanelRightClose, PanelRightOpen, Blocks, Network, Sparkles, ArrowUpRight, Cpu, Ellipsis, FolderPlus, X, FileOutput } from '@lucide/vue'
 import { DOCK_RAIL_WIDTH, DOCK_WIDTH_DEFAULT, SIDEBAR_WIDTH_DEFAULT, useWorkbench } from '../stores/workbench'
 import { useWorkspace } from '../stores/workspace'
 import { usePlugins } from '../stores/plugins'
 import { desktop } from '../lib/desktop'
+import { rpc } from '../lib/rpc'
 import DesktopUpdateSettings from './settings/DesktopUpdateSettings.vue'
 import UserMemorySettings from './settings/UserMemorySettings.vue'
 import SpeechInputSettings from './settings/SpeechInputSettings.vue'
@@ -32,6 +33,7 @@ import WorkModeCards from './WorkModeCards.vue'
 import WorkModeSwitch from './WorkModeSwitch.vue'
 import ProviderConfigPanel from './settings/ProviderConfigPanel.vue'
 import MemorySystem from './memory/MemorySystem.vue'
+import ArtifactGallery from './ui/ArtifactGallery.vue'
 
 /** 中间区视图：会话是主视图，其余是入口页与插件要求的完整视图。 */
 type MainView = 'conversation' | 'canvas' | 'cluster' | 'memory'
@@ -562,9 +564,18 @@ onBeforeUnmount(() => {
 })
 
 /** 回到会话主视图：已有会话继续同一会话，没有会话则回到新会话首页。 */
-function openConversation(): void {
+function openConversation(newResearch = false): void {
+  if (newResearch) {
+    resetConversation()
+    ws.setWorkMode('research')
+    return
+  }
   localView.value = 'conversation'
   wb.setView('workbench')
+}
+
+function openConversationFromButton(): void {
+  openConversation(false)
 }
 
 const homeInput = ref<HTMLTextAreaElement>()
@@ -628,9 +639,12 @@ const browseBusy = ref(false)
 const browsePath = ref('')
 const browseParent = ref<string | null>(null)
 const browseEntries = ref<Array<{ name: string; path: string }>>([])
+const browseRoots = ref<Array<{ name: string; path: string }>>([])
+const browsePathInput = ref('')
 const browseError = ref('')
 const browseNewOpen = ref(false)
 const browseNewName = ref('')
+const browseWorkspaceName = ref('')
 
 async function loadBrowse(target?: string): Promise<void> {
   browseBusy.value = true
@@ -642,8 +656,16 @@ async function loadBrowse(target?: string): Promise<void> {
   }
   browseError.value = ''
   browsePath.value = payload.path
+  browsePathInput.value = payload.path
   browseParent.value = payload.parent
+  browseRoots.value = payload.roots ?? []
   browseEntries.value = payload.entries.map((entry) => ({ name: entry.name, path: entry.path }))
+}
+
+async function goBrowsePath(): Promise<void> {
+  const target = browsePathInput.value.trim()
+  if (!target || browseBusy.value) return
+  await loadBrowse(target)
 }
 
 /** 在当前目录下新建文件夹并进入。 */
@@ -669,19 +691,23 @@ async function browseUp(): Promise<void> {
 
 async function addWorkspace(): Promise<void> {
   browseOpen.value = true
+  browseWorkspaceName.value = ''
   await loadBrowse()
 }
 
 async function confirmAddWorkspace(): Promise<void> {
   if (!browsePath.value || browseBusy.value) return
   browseBusy.value = true
-  const ok = await ws.addRuntimeWorkspace(browsePath.value)
+  const ok = browseWorkspaceName.value.trim()
+    ? await ws.createRuntimeWorkspace(browseWorkspaceName.value, browsePath.value)
+    : await ws.addRuntimeWorkspace(browsePath.value)
   browseBusy.value = false
   if (!ok) {
     browseError.value = ws.historyError || '工作区注册失败'
     return
   }
   browseOpen.value = false
+  browseWorkspaceName.value = ''
 }
 
 /** 打开历史会话：载入真实消息并继续对话 */
@@ -862,6 +888,139 @@ const sendDisabled = computed(() => !goal.value.trim() || (ws.typing && !ws.sess
 /** 运行中且草稿为空时发送键变停止键（与参考实现一致）。 */
 const heroStopMode = computed(() => ws.typing && goal.value.trim() === '')
 
+interface DroppedFile { relativePath: string; file: File }
+interface DroppedRoot { name: string; kind: 'file' | 'dir'; files: DroppedFile[] }
+interface BrowserDropEntry {
+  name: string
+  isFile: boolean
+  isDirectory: boolean
+  file?: (success: (file: File) => void, failure?: (error: DOMException) => void) => void
+  createReader?: () => { readEntries: (success: (entries: BrowserDropEntry[]) => void, failure?: (error: DOMException) => void) => void }
+}
+const dragDepth = ref(0)
+const dragActive = computed(() => dragDepth.value > 0)
+const attachmentDropBusy = ref(false)
+const attachmentDropMessage = ref('')
+
+function carriesFiles(event: DragEvent): boolean {
+  return Array.from(event.dataTransfer?.types ?? []).includes('Files')
+}
+
+function onShellDragEnter(event: DragEvent): void {
+  if (carriesFiles(event)) dragDepth.value += 1
+}
+
+function onShellDragOver(event: DragEvent): void {
+  if (!carriesFiles(event)) return
+  event.preventDefault()
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
+}
+
+function onShellDragLeave(event: DragEvent): void {
+  if (!carriesFiles(event)) return
+  dragDepth.value = Math.max(0, dragDepth.value - 1)
+}
+
+function entryFile(entry: BrowserDropEntry): Promise<File> {
+  return new Promise((resolve, reject) => {
+    if (!entry.file) return reject(new Error(`无法读取文件：${entry.name}`))
+    entry.file(resolve, reject)
+  })
+}
+
+function directoryEntries(entry: BrowserDropEntry): Promise<BrowserDropEntry[]> {
+  return new Promise((resolve, reject) => {
+    if (!entry.createReader) return resolve([])
+    const reader = entry.createReader()
+    const entries: BrowserDropEntry[] = []
+    const readNext = () => reader.readEntries((batch) => {
+      if (!batch.length) return resolve(entries)
+      entries.push(...batch)
+      readNext()
+    }, reject)
+    readNext()
+  })
+}
+
+async function collectDropEntry(entry: BrowserDropEntry, prefix = ''): Promise<DroppedFile[]> {
+  if (entry.isFile) {
+    const file = await entryFile(entry)
+    return [{ relativePath: `${prefix}${entry.name}`, file }]
+  }
+  if (!entry.isDirectory) return []
+  const nextPrefix = `${prefix}${entry.name}/`
+  const children = await directoryEntries(entry)
+  const nested = await Promise.all(children.map((child) => collectDropEntry(child, nextPrefix)))
+  return nested.flat()
+}
+
+async function readDroppedRoots(transfer: DataTransfer): Promise<DroppedRoot[]> {
+  const roots: DroppedRoot[] = []
+  const fallback: File[] = []
+  for (const item of Array.from(transfer.items)) {
+    if (item.kind !== 'file') continue
+    const entry = (item as DataTransferItem & { webkitGetAsEntry?: () => BrowserDropEntry | null }).webkitGetAsEntry?.()
+    if (!entry) {
+      const file = item.getAsFile()
+      if (file) fallback.push(file)
+      continue
+    }
+    roots.push({ name: entry.name, kind: entry.isDirectory ? 'dir' : 'file', files: await collectDropEntry(entry) })
+  }
+  if (!roots.length) {
+    for (const file of fallback.length ? fallback : Array.from(transfer.files)) {
+      const relativePath = file.webkitRelativePath || file.name
+      roots.push({ name: relativePath.split(/[\\/]/)[0] || file.name, kind: file.webkitRelativePath ? 'dir' : 'file', files: [{ relativePath, file }] })
+    }
+  }
+  return roots
+}
+
+function encodeFile(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer)
+  let binary = ''
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000))
+  }
+  return btoa(binary)
+}
+
+async function onShellDrop(event: DragEvent): Promise<void> {
+  dragDepth.value = 0
+  attachmentDropMessage.value = ''
+  const transfer = event.dataTransfer
+  if (!transfer) return
+  attachmentDropBusy.value = true
+  try {
+    const roots = await readDroppedRoots(transfer)
+    if (!roots.length) return
+    const workspaceId = ws.sessionWorkspaceId ?? ws.runtimeWorkspaces[0]?.id
+    if (!workspaceId) throw new Error('请先添加工作区，再拖入附件。')
+    const files = [] as Array<{ relativePath: string; contentBase64: string }>
+    for (const root of roots) {
+      for (const item of root.files) {
+        if (item.file.size > 8 * 1024 * 1024) throw new Error(`文件“${item.file.name}”超过 8 MiB，请先压缩或拆分。`)
+        files.push({ relativePath: item.relativePath, contentBase64: encodeFile(await item.file.arrayBuffer()) })
+      }
+    }
+    const reply = await rpc.call('workspace.attachment.import', {
+      workspaceId,
+      roots: roots.map(({ name, kind }) => ({ name, kind })),
+      files,
+    })
+    if (!reply.ok) throw new Error(reply.error ?? '附件导入失败')
+    const attachments = (reply.result as { attachments?: Array<{ path: string; kind: 'file' | 'dir' }> } | undefined)?.attachments ?? []
+    for (const item of attachments) ws.attachPath(item.path, item.kind)
+    openConversation()
+    attachmentDropMessage.value = `已添加 ${attachments.length} 个附件`
+  } catch (error) {
+    attachmentDropMessage.value = error instanceof Error ? error.message : String(error)
+  } finally {
+    attachmentDropBusy.value = false
+    window.setTimeout(() => { attachmentDropMessage.value = '' }, 5000)
+  }
+}
+
 async function submitGoal(): Promise<void> {
   const value = goal.value.trim()
   if (sendDisabled.value) return
@@ -883,7 +1042,15 @@ async function submitGoal(): Promise<void> {
       'cs-resizing': resizing,
     }"
     :style="shellStyle"
+    @dragenter="onShellDragEnter"
+    @dragover="onShellDragOver"
+    @dragleave="onShellDragLeave"
+    @drop.prevent.stop="onShellDrop"
   >
+    <div v-if="dragActive" class="cs-drop-overlay" aria-live="polite">拖放文件或文件夹以添加到当前会话</div>
+    <div v-if="attachmentDropBusy || attachmentDropMessage" class="cs-drop-toast" :class="{ error: attachmentDropMessage && !attachmentDropMessage.startsWith('已添加') }" role="status">
+      {{ attachmentDropBusy ? '正在导入附件…' : attachmentDropMessage }}
+    </div>
     <aside
       v-if="sidebarOpen || !narrow"
       class="cs-sidebar"
@@ -1120,7 +1287,7 @@ async function submitGoal(): Promise<void> {
 
     <main class="cs-main" :class="{ 'cs-main-conversation': conversationActive }">
       <header class="cs-topbar" aria-label="主工具栏">
-        <button v-if="view !== 'conversation'" class="cs-back-button" type="button" @click="openConversation"><component :is="APP_ICONS.back" :size="ICON_SIZE.xs" :stroke-width="ICON_STROKE_WIDTH" aria-hidden="true" />返回会话</button>
+        <button v-if="view !== 'conversation'" class="cs-back-button" type="button" @click="openConversationFromButton"><component :is="APP_ICONS.back" :size="ICON_SIZE.xs" :stroke-width="ICON_STROKE_WIDTH" aria-hidden="true" />返回会话</button>
         <CommandBar @open="openHistorySession" @monitor="monitor" @action="command" />
         <div class="cs-top-actions">
           <button
@@ -1266,11 +1433,13 @@ async function submitGoal(): Promise<void> {
     <aside v-if="!dockHidden" class="plugin-rail v2-dock" aria-label="工作台侧栏">
       <nav class="dock-nav">
         <button :class="{on:hub.dock==='monitor'}" @click="hub.dock='monitor'"><Radio :size="15"/>实时监控</button>
-        <button :class="{on:hub.dock==='plugins'}" @click="hub.dock='plugins'"><Blocks :size="15"/>插件</button>
+         <button :class="{on:hub.dock==='plugins'}" @click="hub.dock='plugins'"><Blocks :size="15"/>插件</button>
+         <button :class="{on:hub.dock==='artifacts'}" @click="hub.dock='artifacts'"><FileOutput :size="15"/>产物</button>
         <button aria-label="收起监控栏" @click="setDockHidden(true)"><PanelRightClose :size="16"/></button>
       </nav>
-      <MonitorPanel v-if="hub.dock==='monitor'" @open="openHistorySession" />
-      <PluginRail v-else embedded @open-view="openPluginView"/>
+       <MonitorPanel v-if="hub.dock==='monitor'" @open="openHistorySession" />
+       <PluginRail v-else-if="hub.dock==='plugins'" embedded @open-view="openPluginView"/>
+       <ArtifactGallery v-else embedded />
     </aside>
 
     <Teleport to="body">
@@ -1322,12 +1491,19 @@ async function submitGoal(): Promise<void> {
             <button class="cs-browse-close" type="button" aria-label="关闭" title="关闭" @click="browseOpen = false">×</button>
           </header>
           <div class="cs-browse-tools">
-            <button class="cs-browse-tool" type="button" :disabled="!browseParent || browseBusy" :title="browseParent ? '返回上一级目录' : '已到达用户主目录（浏览范围的顶层）'" @click="browseUp">
+            <button class="cs-browse-tool" type="button" :disabled="!browseParent || browseBusy" :title="browseParent ? '返回上一级目录' : '已到达文件系统顶层'" @click="browseUp">
               <component :is="APP_ICONS.back" :size="ICON_SIZE.xs" :stroke-width="ICON_STROKE_WIDTH" aria-hidden="true" />返回上一级
             </button>
             <button class="cs-browse-tool" type="button" :disabled="browseBusy" @click="browseNewOpen = !browseNewOpen">
               <component :is="APP_ICONS.add" :size="ICON_SIZE.xs" :stroke-width="ICON_STROKE_WIDTH" aria-hidden="true" />新建文件夹
             </button>
+          </div>
+          <form class="cs-browse-location" @submit.prevent="goBrowsePath">
+            <input v-model="browsePathInput" type="text" aria-label="输入工作区存储位置" placeholder="输入任意磁盘路径，例如 D:\\Research" />
+            <button class="cs-browse-tool" type="submit" :disabled="browseBusy || !browsePathInput.trim()">转到</button>
+          </form>
+          <div v-if="browseRoots.length > 1" class="cs-browse-roots" aria-label="磁盘位置">
+            <button v-for="root in browseRoots" :key="root.path" type="button" class="cs-browse-root" :aria-current="browsePath.toLowerCase().startsWith(root.path.toLowerCase()) ? 'location' : undefined" @click="loadBrowse(root.path)">{{ root.name }}</button>
           </div>
           <div v-if="browseNewOpen" class="cs-browse-new">
             <input
@@ -1351,8 +1527,11 @@ async function submitGoal(): Promise<void> {
             <div v-else-if="!browseEntries.length" class="cs-browse-empty">该目录下没有子目录</div>
           </div>
           <footer class="cs-browse-foot">
-            <span class="cs-browse-selected">{{ browsePath || '未选择目录' }}</span>
-            <button class="cs-browse-confirm" type="button" :disabled="!browsePath || browseBusy" @click="confirmAddWorkspace">注册该目录</button>
+            <div class="cs-browse-foot-main">
+              <span class="cs-browse-selected">{{ browsePath || '未选择目录' }}</span>
+              <input v-model="browseWorkspaceName" class="cs-browse-name" type="text" placeholder="可选：新建子文件夹名称" aria-label="新工作区文件夹名称" />
+            </div>
+            <button class="cs-browse-confirm" type="button" :disabled="!browsePath || browseBusy" @click="confirmAddWorkspace">{{ browseWorkspaceName.trim() ? '创建工作区' : '注册该目录' }}</button>
           </footer>
         </div>
       </div>
@@ -1491,6 +1670,9 @@ async function submitGoal(): Promise<void> {
   --cs-dock-fit: clamp(180px, calc(100vw - var(--cs-sidebar-width, 280px) - 400px), var(--cs-dock-width, 320px));
   position: relative; display: grid; grid-template-columns: var(--cs-sidebar-width, 280px) minmax(400px, 1fr) var(--cs-dock-fit); height: 100dvh; overflow: hidden; background: transparent; color: var(--color-ink-1); font-family: var(--font-sans); transition: background-color 0.3s var(--ease-out), color 0.3s var(--ease-out), grid-template-columns 0.3s var(--ease-out);
 }
+.cs-drop-overlay { position: absolute; z-index: 100; inset: 14px; display: grid; place-items: center; border: 2px dashed var(--color-accent); border-radius: 18px; background: color-mix(in srgb, var(--color-surface-0) 88%, transparent); color: var(--color-accent-ink); font-size: 16px; font-weight: 650; pointer-events: none; }
+.cs-drop-toast { position: absolute; z-index: 101; top: 14px; left: 50%; max-width: min(560px, calc(100vw - 32px)); padding: 9px 14px; transform: translateX(-50%); border: 1px solid var(--color-stroke-1); border-radius: 10px; background: var(--color-surface-0); color: var(--color-ink-1); box-shadow: 0 8px 24px var(--color-shadow); font-size: 12px; text-align: center; }
+.cs-drop-toast.error { border-color: color-mix(in srgb, #ef4444 45%, var(--color-stroke-1)); color: #dc2626; }
 /* 拖拽期不做轨道过渡：缓动会把列边缘和指针拉开 */
 .cs-shell.cs-resizing { transition: none; }
 .cs-shell.cs-sidebar-collapsed {
@@ -1767,6 +1949,11 @@ async function submitGoal(): Promise<void> {
 .cs-browse-close { width: 26px; height: 26px; border: 0; border-radius: 50%; background: transparent; color: var(--color-ink-2); cursor: pointer; font-size: 16px; }
 .cs-browse-close:hover { background: var(--color-interactive-hover); }
 .cs-browse-tools { display: flex; gap: 8px; padding: 8px 12px; border-bottom: 0.5px solid var(--color-stroke-1); }
+.cs-browse-location { display: flex; gap: 8px; padding: 8px 12px; border-bottom: 0.5px solid var(--color-stroke-1); }
+.cs-browse-location input { min-width: 0; height: 28px; flex: 1; padding: 0 9px; border: 1px solid var(--color-stroke-2); border-radius: 8px; background: var(--color-surface-1); color: var(--color-ink-1); font-size: 12px; }
+.cs-browse-roots { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px 0; }
+.cs-browse-root { height: 24px; padding: 0 9px; border: 1px solid var(--color-stroke-1); border-radius: 12px; background: var(--color-surface-1); color: var(--color-ink-2); font-size: 11px; cursor: pointer; }
+.cs-browse-root[aria-current="location"] { border-color: var(--color-accent); color: var(--color-accent-ink); }
 .cs-browse-tool { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--color-stroke-2); border-radius: 8px; background: var(--color-surface-1); color: var(--color-ink-2); font-size: 12px; cursor: pointer; }
 .cs-browse-tool:hover:not(:disabled) { border-color: var(--color-accent); color: var(--color-accent); }
 .cs-browse-tool:disabled { opacity: .5; cursor: not-allowed; }
@@ -1781,6 +1968,8 @@ async function submitGoal(): Promise<void> {
 .cs-browse-entry:hover { background: var(--color-interactive-hover); }
 .cs-browse-empty { padding: 12px 8px; color: var(--color-ink-3); font-size: 12px; }
 .cs-browse-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--color-stroke-1); }
+.cs-browse-foot-main { display: grid; min-width: 0; flex: 1; gap: 6px; }
+.cs-browse-name { width: min(260px, 100%); height: 28px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--color-stroke-2); border-radius: 7px; background: var(--color-surface-1); color: var(--color-ink-1); font-size: 12px; }
 .cs-browse-selected { min-width: 0; flex: 1; overflow: hidden; color: var(--color-ink-3); font-family: var(--font-mono); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
 .cs-browse-confirm { height: 30px; padding: 0 14px; border: 0; border-radius: 15px; background: var(--color-accent); color: var(--color-on-accent); cursor: pointer; font-family: var(--font-sans); font-size: 12px; }
 .cs-browse-confirm:disabled { cursor: default; opacity: .4; }

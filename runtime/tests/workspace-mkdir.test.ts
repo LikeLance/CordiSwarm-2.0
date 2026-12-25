@@ -1,9 +1,9 @@
-import { mkdtempSync, existsSync, mkdirSync, rmSync, writeFileSync, symlinkSync } from "node:fs";
+import { mkdtempSync, existsSync, mkdirSync, rmSync, readFileSync, writeFileSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createSubdirectory, createWorkspace, listDirEntries } from "../src/workspace/manager.ts";
+import { createSubdirectory, createWorkspace, importWorkspaceAttachments, listDirEntries, listWorkspaces, writeProjectCharter } from "../src/workspace/manager.ts";
 import { loadConfig } from "../src/config.ts";
 
 let dir = "";
@@ -46,9 +46,40 @@ describe("添加工作区：新建文件夹", () => {
     expect(() => createSubdirectory(dir, "a/b", cfg)).toThrow(/路径分隔符/);
   });
 
+  it("可将注册工作区创建在用户选择的目录并写入项目纲领", () => {
+    const cfg = loadConfig({ storeDir: path.join(dir, "store"), jobWorkspaceRoot: path.join(dir, "jobs") });
+    const selected = path.join(dir, "research-space");
+    const record = createWorkspace("研究工作区", selected, cfg);
+    expect(record.path).toBe(selected);
+    expect(listWorkspaces(cfg)).toContainEqual(record);
+    writeProjectCharter(record.id, "# 研究纲领", { title: "研究工作区" }, cfg);
+    expect(readFileSync(path.join(selected, "charter.md"), "utf8")).toContain("研究纲领");
+  });
+
   it("父目录不存在时报错", () => {
     const cfg = loadConfig({ storeDir: path.join(dir, "store"), jobWorkspaceRoot: dir });
     expect(() => createSubdirectory(path.join(dir, "missing"), "child", cfg)).toThrow(/路径不存在|不是可读目录/);
+  });
+
+  it("把拖入的普通文件和文件夹内容导入到指定工作区", () => {
+    const cfg = loadConfig({ storeDir: path.join(dir, "store"), jobWorkspaceRoot: path.join(dir, "jobs") });
+    const workspacePath = path.join(dir, "drop-target");
+    const workspace = createWorkspace("导入测试", workspacePath, cfg);
+    const attachments = importWorkspaceAttachments(
+      workspace.id,
+      [{ name: "paper.pdf", kind: "file" }, { name: "figures", kind: "dir" }],
+      [
+        { relativePath: "paper.pdf", contentBase64: Buffer.from("pdf-data").toString("base64") },
+        { relativePath: "figures/plot.png", contentBase64: Buffer.from("image-data").toString("base64") },
+      ],
+      cfg,
+    );
+    expect(attachments.map(({ name, kind }) => ({ name, kind }))).toEqual([
+      { name: "paper.pdf", kind: "file" },
+      { name: "figures", kind: "dir" },
+    ]);
+    expect(readFileSync(attachments[0]!.path, "utf8")).toBe("pdf-data");
+    expect(readFileSync(path.join(attachments[1]!.path, "plot.png"), "utf8")).toBe("image-data");
   });
 
   it("拒绝工作区根外的执行目录创建（根、父目录、兄弟目录与符号链接）", () => {

@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { addWorkspaceFolder, browseDirectories, createSubdirectory, listDirEntries } from "../src/workspace/manager.ts";
 import type { RuntimeConfig } from "../src/config.ts";
 
-/** 临时目录放在用户主目录下（浏览边界即主目录），全部用例共享，结束清理。 */
+/** 临时目录放在用户主目录下，全部用例共享，结束清理。 */
 let tmp = "";
 const cfg = { storeDir: path.join(os.tmpdir(), "cordis-browse-cfg", "store") } as unknown as RuntimeConfig;
 
@@ -17,11 +17,13 @@ afterAll(() => {
   rmSync(tmp, { recursive: true, force: true });
 });
 
-describe("工作区浏览边界放宽到用户主目录", () => {
-  it("browse 无参从用户主目录开始，主目录为浏览顶点", () => {
+describe("工作区浏览支持主机上的其他磁盘", () => {
+  it("browse 无参从用户主目录开始，并返回主机文件系统根", () => {
     const view = browseDirectories(undefined, cfg);
     expect(view.path).toBe(path.resolve(os.homedir()));
-    expect(view.parent).toBeNull();
+    expect(view.roots.length).toBeGreaterThan(0);
+    const filesystemRoot = path.parse(path.resolve(os.homedir())).root;
+    expect(view.roots).toContainEqual({ name: filesystemRoot, path: filesystemRoot });
   });
 
   it("主目录下的项目目录可以注册为工作区", () => {
@@ -41,8 +43,8 @@ describe("工作区浏览边界放宽到用户主目录", () => {
     expect(view.parent).toBe(path.dirname(path.resolve(tmp)));
   });
 
-  it("越出用户主目录的访问被拒绝", () => {
-    expect(() => browseDirectories(path.resolve("/etc"), cfg)).toThrow(/越界|ACCESS_DENIED|超出用户主目录/);
-    expect(() => addWorkspaceFolder(path.resolve("/etc"), cfg)).toThrow();
+  it("可以浏览用户主目录之外的文件系统根", () => {
+    const filesystemRoot = path.parse(path.resolve(os.homedir())).root;
+    expect(browseDirectories(filesystemRoot, cfg).path).toBe(filesystemRoot);
   });
 });

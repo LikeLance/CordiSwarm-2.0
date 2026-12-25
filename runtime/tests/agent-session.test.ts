@@ -140,6 +140,32 @@ describe("AgentSessionService", () => {
     expect(messages.some((message) => message.kind === "assistant" && message.content.includes("通用助手"))).toBe(true);
   });
 
+  it("拖入的文件夹作为目录附件复制到会话工作区", async () => {
+    const workspacePath = path.join(dir, "dropped-workspace");
+    const workspaceReply = await rpc("workspace.create", { name: "拖入附件测试", path: workspacePath });
+    expect(workspaceReply.ok).toBe(true);
+    const workspaceId = String((workspaceReply.result as { id: string }).id);
+    const imported = await rpc("workspace.attachment.import", {
+      workspaceId,
+      roots: [{ name: "reference-files", kind: "dir" }],
+      files: [{ relativePath: "reference-files/notes.txt", contentBase64: Buffer.from("folder attachment").toString("base64") }],
+    });
+    expect(imported.ok).toBe(true);
+    const attachment = ((imported.result as { attachments: Array<{ path: string; kind: string }> }).attachments)[0]!;
+    expect(attachment.kind).toBe("dir");
+    const created = await rpc("agent.session.create", { title: "拖入目录", workspaceId });
+    const sessionId = String(((created.result as { session: { id: string } }).session).id);
+    const sent = await rpc("agent.message.send", {
+      sessionId,
+      text: "读取这个目录中的材料",
+      clientRequestId: "dropped-folder-attachment",
+      attachments: [{ path: attachment.path }],
+    });
+    expect(sent.ok).toBe(true);
+    expect(readFileSync(path.join(dir, "workspaces", sessionId, "attachments", "reference-files", "notes.txt"), "utf8"))
+      .toBe("folder attachment");
+  });
+
   it("通用路径执行工具调用并在会话工作区落地文件", async () => {
     const sessionId = await newSession();
     llmQueue.push({
