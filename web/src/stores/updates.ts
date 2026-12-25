@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { loadUI, patchUI } from '../lib/persist'
 
 interface Offer {
@@ -26,6 +26,14 @@ export const useUpdates = defineStore('desktopUpdates', () => {
   const offer = ref<Offer | null>(null)
   const prompt = ref<'automatic' | 'manual' | null>(null)
   const download = ref<DownloadState>({ state: 'idle', version: '', bytes: 0, total: 0 })
+  const speed = ref(0)
+  const progress = computed(() => {
+    const { bytes, total } = download.value
+    const rate = speed.value >= 1048576 ? (speed.value / 1048576).toFixed(1) + ' MB/s' : Math.round(speed.value / 1024) + ' KB/s'
+    const percent = total ? Math.floor(100 * bytes / total) : 0
+    return `${percent}% · ${(bytes / 1048576).toFixed(1)} / ${(total / 1048576).toFixed(1)} MB` + (speed.value > 0 ? ' · ' + rate : '')
+  })
+  let sampledAt = 0
   let poll: ReturnType<typeof setTimeout> | undefined
 
   async function refreshDownload() {
@@ -33,7 +41,13 @@ export const useUpdates = defineStore('desktopUpdates', () => {
     try {
       const response = await fetch('/desktop/download')
       if (!response.ok) throw new Error()
-      download.value = await response.json()
+      const next: DownloadState = await response.json()
+      const now = performance.now()
+      const previous = download.value
+      speed.value = previous.state === 'downloading' && next.state === 'downloading' && previous.version === next.version
+        ? Math.max(0, next.bytes - previous.bytes) * 1000 / Math.max(1, now - sampledAt) : 0
+      sampledAt = now
+      download.value = next
       if (download.value.state === 'downloading') poll = setTimeout(refreshDownload, 750)
     } catch {
       status.value = '暂时无法读取下载状态，请重试'
@@ -108,6 +122,6 @@ export const useUpdates = defineStore('desktopUpdates', () => {
     void patchUI({ updates: prefs.value })
   }
 
-  return { version, prefs, ready, checking, status, offer, prompt, download, init, check, setAutomatic, dismiss,
+  return { version, prefs, ready, checking, status, offer, prompt, download, progress, init, check, setAutomatic, dismiss,
     downloadUpdate, refreshDownload, revealDownload }
 })

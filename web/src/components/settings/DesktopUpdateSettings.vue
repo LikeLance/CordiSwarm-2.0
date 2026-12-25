@@ -24,7 +24,7 @@ const updates = useUpdates()
     </div>
     <p v-if="updates.status && !updates.checking" role="status">{{ updates.status }}</p>
     <p>新版本成功启动后自动清理应用下载的旧更新包。</p>
-    <p v-if="updates.download.state === 'downloading'" role="status">正在下载 v{{ updates.download.version }} · {{ (updates.download.bytes / 1048576).toFixed(1) }} / {{ (updates.download.total / 1048576).toFixed(1) }} MB</p>
+    <p v-if="updates.download.state === 'downloading'" role="status">正在下载 v{{ updates.download.version }} · {{ updates.progress }}</p>
     <button v-if="updates.download.state === 'ready'" type="button" @click="updates.revealDownload()">查看 v{{ updates.download.version }} 安装包</button>
     <p v-if="updates.download.state === 'error'" role="alert">{{ updates.download.error }}，请重新检查更新后重试。</p>
   </div>

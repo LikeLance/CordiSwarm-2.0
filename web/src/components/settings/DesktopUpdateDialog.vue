@@ -65,7 +65,7 @@ onBeforeUnmount(() => {
       <button v-else class="download" :disabled="updates.download.state === 'downloading'" @click="updates.downloadUpdate()">
         <Download :size="16" aria-hidden="true" />下载 {{ macDesktop ? 'Mac' : 'Windows' }} 版 · {{ (offer.size / 1048576).toFixed(1) }} MB
       </button>
-      <p v-if="updates.download.state === 'downloading'" role="status">正在下载 {{ (updates.download.bytes / 1048576).toFixed(1) }} / {{ (updates.download.total / 1048576).toFixed(1) }} MB</p>
+      <p v-if="updates.download.state === 'downloading'" role="status">正在下载 {{ updates.progress }}</p>
       <p v-if="updates.download.state === 'error'" role="alert">{{ updates.download.error }}，可点击下载重试。</p>
       <p v-if="updates.status.startsWith('下载未能') || updates.status.startsWith('无法打开')" role="alert">{{ updates.status }}</p>
       <footer>
