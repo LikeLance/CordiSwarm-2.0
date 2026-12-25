@@ -1,7 +1,7 @@
 /**
  * 集群协同 Pinia store（T20，R24）：轮询 + 逻辑步推进 + 子视图状态。
  *
- * - RPC 走既有 lib/rpc.ts，方法为 cluster.*（当前共 29 个）；
+ * - RPC 走既有 lib/rpc.ts，方法为 cluster.*；
  * - RPC 不可达时保持空状态，在线时只展示真实运行时返回的数据；
  * - 后端不返回逐条明细的展示数据（共识矩阵 / 甘特三元组 / 节点快照详情）
  *   由 cluster-types 的 derive* 派生函数按 hash/seed 确定性生成；
@@ -43,6 +43,14 @@ const PERSIST_KEY = 'cluster-ui';
 
 /** 轮询间隔（毫秒） */
 const POLL_INTERVAL = 2000;
+
+interface ClusterSnapshot {
+  liveStep: number;
+  status: ClusterStatus;
+  topology: ClusterTopologyNode[];
+  nodeStates: ClusterNodeStateRow[];
+  events: SchedulerEvent[];
+}
 
 const EMPTY_CLUSTER_METRICS: ClusterMetrics = {
   share_latency_p95: Number.NaN,
@@ -117,6 +125,8 @@ export const useCluster = defineStore('cluster', () => {
   const aliveCount = computed(() => status.value?.aliveCount ?? 0);
   const consistent = computed(() => status.value?.consistent ?? false);
   const step = computed(() => status.value?.step ?? 0);
+  const liveStep = ref(0);
+  const replaying = computed(() => step.value < liveStep.value);
 
   // ── 持久化（key: cluster-ui）──
   let persistTimer: number | undefined;
@@ -165,21 +175,25 @@ export const useCluster = defineStore('cluster', () => {
     metrics.value = m;
   }
 
-  /** 拉取 status / topology / node_state / events + 熔断/恢复数据面（U17）全量刷新 */
-  async function refresh() {
-    const [st, tp, ns, ev, cs, rr] = await Promise.all([
-      callCluster<ClusterStatus>('cluster.status', {}),
-      callCluster<ClusterTopologyNode[]>('cluster.topology', {}),
-      callCluster<ClusterNodeStateRow[]>('cluster.node_state', {}),
-      callCluster<SchedulerEvent[]>('cluster.events', { limit: 40 }),
+  // 步进与轮询共用快照，晚到的旧请求不能覆盖用户刚切换的步。
+  let refreshId = 0;
+  async function refresh(target: number | null = replaying.value ? step.value : null) {
+    const id = ++refreshId;
+    const [frame, cs, rr] = await Promise.all([
+      callCluster<ClusterSnapshot>('cluster.snapshot', target === null ? {} : { step: target }),
       callCluster<CircuitStatusResult | null>('cluster.circuit_status', {}),
       callCluster<RecoveryMatrixReport | null>('cluster.recovery_report', {}),
     ]);
-    rpcOk.value = st !== null || tp !== null || ns !== null || ev !== null;
-    status.value = st;
-    topology.value = tp ?? [];
-    nodeStates.value = ns ?? [];
-    events.value = ev ?? [];
+    if (id !== refreshId) return;
+    rpcOk.value = frame !== null;
+    if (!frame) return;
+    status.value = frame.status;
+    seed.value = frame.status.seed;
+    nodeCount.value = frame.status.nodeCount;
+    liveStep.value = frame.liveStep;
+    topology.value = frame.topology;
+    nodeStates.value = frame.nodeStates;
+    events.value = frame.events;
     circuitStatus.value = cs;
     recoveryReport.value = rr;
     recomputeMetrics();
@@ -200,7 +214,9 @@ export const useCluster = defineStore('cluster', () => {
 
   function startPolling() {
     stopPolling();
-    stopTimer = startVisibleInterval(() => void refresh(), POLL_INTERVAL);
+    stopTimer = startVisibleInterval(() => {
+      if (!running.value) void refresh();
+    }, POLL_INTERVAL);
   }
 
   function stopPolling() {
@@ -209,7 +225,7 @@ export const useCluster = defineStore('cluster', () => {
   }
 
   // ── 动作 ──
-  /** 初始化：恢复持久化 UI → 探测 RPC → 建集群/刷新 → 开始轮询 */
+  /** 首次进入读取已有集群。由插件按需初始化，保留已发布的团队消息。 */
   async function init() {
     if (initialized.value) {
       await refresh();
@@ -224,39 +240,24 @@ export const useCluster = defineStore('cluster', () => {
       engine.value = saved.engine ?? 'gossip';
       chaosParams.value = { ...DEFAULT_CHAOS_PARAMS, ...saved.chaosParams };
     }
-    const ok = await rpc.ping();
-    rpcOk.value = ok;
-    if (ok) {
-      const existing = await callCluster<ClusterStatus>('cluster.status', {});
-      const created = await callCluster<{ seed?: number; nodeCount?: number }>(
-        'cluster.create',
-        {
-          seed: existing?.seed ?? seed.value,
-          nodeCount: existing?.nodeCount ?? nodeCount.value,
-        },
-      );
-      if (existing) {
-        if (typeof existing.seed === 'number') seed.value = existing.seed;
-        if (typeof existing.nodeCount === 'number') nodeCount.value = existing.nodeCount;
-      }
-      if (created) {
-        if (typeof created.seed === 'number') seed.value = created.seed;
-        if (typeof created.nodeCount === 'number') nodeCount.value = created.nodeCount;
-      }
-    }
     await refresh();
     if (rpcOk.value) await loadPersistedReports();
     startPolling();
     initialized.value = true;
   }
 
-  /** 逻辑步推进（cluster.run），随后刷新 */
-  async function advance(steps: number) {
-    if (steps < 1) return;
+  /** 先沿历史前后移动，超过实时步的部分才推进仿真。null 表示回到实时。 */
+  async function advance(steps: number | null) {
+    if (running.value) return;
+    const target = steps === null ? liveStep.value : Math.max(0, step.value + steps);
     running.value = true;
     try {
-      await callCluster<{ step?: number }>('cluster.run', { steps });
-      await refresh();
+      if (target > liveStep.value) {
+        const reply = await rpc.call('cluster.run', { steps: target - liveStep.value });
+        if (!reply.ok) return reply.error ?? '推进失败';
+      }
+      await refresh(target < liveStep.value ? target : null);
+      if (!rpcOk.value) return '读取集群快照失败';
     } finally {
       running.value = false;
     }
@@ -498,7 +499,7 @@ export const useCluster = defineStore('cluster', () => {
     evalReport,
     evalLoading,
     // computed
-    aliveCount, consistent, step,
+    aliveCount, consistent, step, liveStep, replaying,
     // actions
     init, startPolling, stopPolling, refresh, advance,
     runConsensus, runSchedule, runBenchmark, loadBenchmark,

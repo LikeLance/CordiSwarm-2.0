@@ -10,16 +10,28 @@ import { mockClusterNodeState, mockClusterTopology } from '../../../test-fixture
 
 vi.mock('@vue-flow/core', async () => {
   const { FlowStub } = await import('./helpers');
-  return { VueFlow: FlowStub, useVueFlow: () => ({ fitView: vi.fn() }) };
+  const { ref } = await import('vue');
+  return { VueFlow: FlowStub, useVueFlow: () => ({
+    fitView: vi.fn(), dimensions: ref({ width: 900, height: 440 }), viewport: ref({ zoom: 1 }),
+  }) };
 });
-vi.mock('@vue-flow/background', () => ({ Background: { name: 'Background', template: '<div />' } }));
-vi.mock('@vue-flow/controls', () => ({ Controls: { name: 'Controls', template: '<div />' } }));
 vi.mock('@vue-flow/minimap', () => ({ MiniMap: { name: 'MiniMap', template: '<div />' } }));
 
 describe('拓扑视图（R25）', () => {
   let pinia: ReturnType<typeof setupClusterStore>['pinia'];
   beforeEach(() => {
     ({ pinia } = setupClusterStore());
+  });
+
+  it('左下角全屏入口在全屏状态下切换为退出', async () => {
+    const wrapper = mount(TopologyView, { global: { plugins: [pinia] } });
+    const button = wrapper.get('.topology-controls .topology-fullscreen');
+    expect(button.text()).toBe('全屏');
+    await button.trigger('click');
+    await wrapper.setProps({ fullscreen: true });
+    expect(button.text()).toBe('退出全屏');
+    await button.trigger('click');
+    expect(wrapper.emitted('toggle-fullscreen')).toHaveLength(2);
   });
 
   it('渲染节点数与运行时拓扑一致（16 节点）', async () => {

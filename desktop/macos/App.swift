@@ -15,6 +15,7 @@ final class Workbench: NSObject, NSApplicationDelegate, WKNavigationDelegate, WK
     func applicationDidFinishLaunching(_ notification: Notification) {
         installMenu()
         let config = WKWebViewConfiguration()
+        config.preferences.isElementFullscreenEnabled = true
         config.websiteDataStore = .nonPersistent()
         config.userContentController.addUserScript(WKUserScript(
             source: "window.cordiMac = true", injectionTime: .atDocumentStart, forMainFrameOnly: true))

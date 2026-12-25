@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { startServer, type ServerHandle } from "../src/server.ts";
+import { loadConfig } from "../src/config.ts";
 import type { ClusterStatus } from "../src/distributed/cluster.ts";
 
 const handles: ServerHandle[] = [];
@@ -47,6 +48,26 @@ const CLUSTER_METHODS = [
 ];
 
 describe("server.cluster RPC", () => {
+  it("回看空闲步时显示当时的节点状态，并保留实时进度", async () => {
+    const storeDir = mkdtempSync(path.join(os.tmpdir(), "cordi-cluster-history-"));
+    tmpDirs.push(storeDir);
+    const handle = await startServer({ port: 0, cfg: loadConfig({ storeDir }) });
+    handles.push(handle);
+    const { port } = handle;
+    await rpc(port, "cluster.create", { seed: 7, nodeCount: 4 });
+    await rpc(port, "cluster.run", { steps: 10 });
+    await rpc(port, "cluster.isolate", { nodeId: "n2", reason: "test" });
+    await rpc(port, "cluster.run", { steps: 10 });
+    expect((await rpc(port, "cluster.snapshot", { step: 9 })).result).toMatchObject({
+      liveStep: 20, status: { step: 9, aliveCount: 4 }, events: [],
+    });
+    expect((await rpc(port, "cluster.snapshot", { step: 10 })).result).toMatchObject({
+      status: { step: 10, aliveCount: 3 }, nodeStates: expect.arrayContaining([expect.objectContaining({ id: "n2", alive: false })]),
+    });
+    expect((await rpc(port, "cluster.snapshot", { step: 0 })).result).toMatchObject({ status: { step: 0, aliveCount: 4 } });
+    expect((await rpc(port, "cluster.status")).result).toMatchObject({ step: 20, aliveCount: 3 });
+  });
+
   it("12 个 cluster.* 方法路由齐全且响应外壳 ok:true", async () => {
     const handle = await startServer({ port: 0 });
     handles.push(handle);

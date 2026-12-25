@@ -122,11 +122,20 @@ describe("canvas / cluster Cordis 插件", () => {
     expect(typeof run.step).toBe("number");
     expect(run.delivered).toBeGreaterThanOrEqual(0);
 
+    const before = await registry.call("cluster.runtime.snapshot", []);
+    await registry.call("cluster.runtime.publishMembers", [{ team: "a" }]);
+    const published = await registry.call("cluster.runtime.snapshot", []);
+    expect(published).toMatchObject({ status: { step: 3 }, events: expect.arrayContaining([expect.objectContaining({ step: 3 })]) });
+    await registry.call("cluster.runtime.publishMembers", [{ team: "b" }]);
+    expect(await registry.call("cluster.runtime.snapshot", [2])).toEqual({ ...before as object, liveStep: 4 });
+    expect(await registry.call("cluster.runtime.snapshot", [3])).toEqual({ ...published as object, liveStep: 4 });
+
     await registry.unmount("cluster");
     expect(registry.list()).not.toContain("cluster");
     await registry.mount("cluster", kernel.ctx);
     const recreated = (await registry.call("cluster.runtime.instance", [])) as { seed: number };
     expect(recreated.seed).not.toBe(11);
+    expect(await registry.call("cluster.runtime.snapshot", [2])).toMatchObject({ liveStep: 0, events: [] });
   });
 });
 

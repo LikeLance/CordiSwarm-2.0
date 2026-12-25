@@ -1322,6 +1322,9 @@ async function route(
     case "cluster.status":
       return callClusterService(registry, ctx, "status");
 
+    case "cluster.snapshot":
+      return callClusterService(registry, ctx, "snapshot", [(params as { step?: number })?.step]);
+
     case "cluster.topology":
       return callClusterService(registry, ctx, "topology");
 

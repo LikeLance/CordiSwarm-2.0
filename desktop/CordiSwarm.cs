@@ -26,6 +26,8 @@ sealed class Workbench : Form
     readonly Label loading = new Label();
     bool closing;
     bool started;
+    Rectangle windowBounds;
+    FormWindowState windowState;
 
     [STAThread]
     static void Main()
@@ -115,6 +117,23 @@ sealed class Workbench : Form
             Process.Start(new ProcessStartInfo(uri.AbsoluteUri) { UseShellExecute = true });
     }
 
+    void SetContentFullScreen(bool enabled)
+    {
+        if (closing || enabled == (FormBorderStyle == FormBorderStyle.None)) return;
+        if (enabled) {
+            var display = Screen.FromControl(this);
+            windowState = WindowState;
+            windowBounds = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+            WindowState = FormWindowState.Normal;
+            FormBorderStyle = FormBorderStyle.None;
+            Bounds = display.Bounds;
+        } else {
+            FormBorderStyle = FormBorderStyle.Sizable;
+            Bounds = windowBounds;
+            WindowState = windowState;
+        }
+    }
+
     protected override async void OnShown(EventArgs args)
     {
         base.OnShown(args);
@@ -130,6 +149,14 @@ sealed class Workbench : Form
             if (closing) return;
             var origin = new Uri("http://127.0.0.1:" + int.Parse(startup[1]) + "/");
             var web = view.CoreWebView2;
+            web.WebMessageReceived += (s, e) => {
+                if (!origin.IsBaseOf(new Uri(e.Source))) return;
+                switch (e.TryGetWebMessageAsString()) {
+                    case "topology.enterFullscreen": SetContentFullScreen(true); break;
+                    case "topology.exitFullscreen": SetContentFullScreen(false); break;
+                }
+            };
+            web.ContentLoading += (s, e) => SetContentFullScreen(false);
             web.Settings.IsPasswordAutosaveEnabled = false;
             web.Settings.IsGeneralAutofillEnabled = false;
             web.Settings.AreHostObjectsAllowed = false;

@@ -5,6 +5,7 @@ import type { CapabilityPlugin } from "../capabilities/types.ts";
 const OPERATIONS = [
   "step",
   "status",
+  "snapshot",
   "topology",
   "nodeState",
   "consensusRun",

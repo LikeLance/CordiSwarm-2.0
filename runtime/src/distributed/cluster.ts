@@ -122,6 +122,7 @@ export class ClusterRuntime {
   readonly components: ComponentRegistry;
   readonly isolator: FaultIsolator;
   readonly taskResume: TaskResumeRegistry;
+  private readonly history = new Map<number, { status: ClusterStatus; nodeStates: ClusterNodeStateRow[] }>();
 
   constructor(opts: ClusterRuntimeOptions = {}) {
     const seed = opts.seed ?? 20260901;
@@ -149,6 +150,7 @@ export class ClusterRuntime {
     this.components = new ComponentRegistry();
     this.isolator = new FaultIsolator({ nodes: this.nodes, stateShare: this.stateShare, scheduler: this.scheduler });
     this.taskResume = new TaskResumeRegistry({ scheduler: this.scheduler, seed });
+    this.recordState();
   }
 
   /** 星型聚合邻接表：n0 与全部其余节点互为邻居（单轮消息数 2(N-1)，R04） */
@@ -170,7 +172,34 @@ export class ClusterRuntime {
     if (!Number.isInteger(count) || count < 1 || count > 1000) {
       throw new Error(`ClusterRuntime.step 需要 count 形如 1-1000 的整数（收到：${String(count)}）`);
     }
-    return this.scheduler.step(count);
+    // 空闲步沿用上一个状态。按消息实际投递的时刻保留变化，支持跨多步回看。
+    if (!this.scheduler.pending()) return this.scheduler.step(count);
+    const results = [];
+    for (let i = 0; i < count; i++) {
+      const [result] = this.scheduler.step();
+      results.push(result);
+      if (result.delivered) this.recordState();
+    }
+    return results;
+  }
+
+  private recordState() {
+    this.history.set(this.scheduler.now(), { status: this.status(), nodeStates: this.nodeState() });
+  }
+
+  /** 查看指定步的拓扑，不改变正在发布团队消息的调度器。 */
+  snapshot(step = this.scheduler.now()) {
+    const liveStep = this.scheduler.now();
+    if (!Number.isInteger(step) || step < 0) throw new Error("逻辑步须为非负整数");
+    const topology = this.topology();
+    if (step >= liveStep) {
+      return { liveStep, topology, status: this.status(), nodeStates: this.nodeState(), events: this.events(40) };
+    }
+    let at = step;
+    while (!this.history.has(at)) at--;
+    const { status, nodeStates } = this.history.get(at)!;
+    const events = this.scheduler.eventLog().filter((event) => event.step <= step).slice(-40);
+    return { liveStep, topology, status: { ...status, step }, nodeStates, events };
   }
 
   /** 运行时状态（cluster.status 数据源） */
@@ -373,6 +402,7 @@ export class ClusterRuntime {
     const ctx = { nodes: this.nodes, scheduler: this.scheduler, log: this.log, txCoordinator: this.txCoordinator };
     const r = this.taskResume.resume(taskId, ctx);
     const v = this.taskResume.verify(taskId, ctx);
+    this.recordState();
     return {
       taskId,
       resumed: r.resumed,
@@ -393,7 +423,9 @@ export class ClusterRuntime {
     if (typeof reason !== "string" || reason.length === 0) {
       throw new Error('cluster.isolate 需要 params 形如 { "nodeId": "n2", "reason": "agent-fail:3" }');
     }
-    return this.isolator.isolate(nodeId, reason);
+    const result = this.isolator.isolate(nodeId, reason);
+    this.recordState();
+    return result;
   }
 
   /** 熔断器全量状态（cluster.circuit_status 数据源；前端熔断徽标数据源） */
@@ -432,7 +464,7 @@ export class ClusterRuntime {
         }
       }
     }
-    return tieredRecover({
+    const report = tieredRecover({
       nodes: this.nodes,
       scheduler: this.scheduler,
       log: this.log,
@@ -445,6 +477,8 @@ export class ClusterRuntime {
       faults: { kind, targets: targets as string[], step },
       baseline: RECOVERY_BASELINE,
     });
+    this.recordState();
+    return report;
   }
 
   /** 最近一次恢复矩阵报告（cluster.recovery_report 数据源；读落盘 JSON） */
